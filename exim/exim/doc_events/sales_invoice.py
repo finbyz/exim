@@ -219,6 +219,14 @@ def create_jv_with_gst(self):
 	company_gst_payable_account = frappe.db.get_value(
 		"Company", {"company_name": self.company}, "igst_export_refund_receivable"
 	)
+	if not company_gst_payable_account:
+		frappe.throw(
+			_(
+				"Please set <b>IGST Export Refund Receivable</b> account in Company {0}. "
+				"It is needed to book the IGST refund Journal Entry for Export / SEZ with payment of GST."
+			).format(frappe.bold(self.company)),
+			title=_("Missing IGST Refund Account"),
+		)
 	currency_precision = frappe.get_precision("Journal Entry Account", "debit_in_account_currency")
 	if exim_settings.round_off_values == 1:
 		tax_amount = round(taxes.base_tax_amount, 3)
