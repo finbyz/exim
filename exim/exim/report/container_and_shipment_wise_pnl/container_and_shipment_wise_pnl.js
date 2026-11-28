@@ -4,6 +4,18 @@
 const PNL_METHOD =
 	"exim.exim.report.container_and_shipment_wise_pnl.container_and_shipment_wise_pnl.container_query";
 
+// A filter with its own on_change replaces Frappe's automatic refresh, so these handlers must
+// always refresh. Clearing a filled Container refreshes through the Container filter itself;
+// otherwise refresh here (before, an already empty Container meant no refresh at all).
+function refresh_clearing_container(clear) {
+	const report = frappe.query_report;
+	if (clear && report.get_filter_value("container")) {
+		report.set_filter_value("container", "");
+	} else {
+		report.refresh();
+	}
+}
+
 frappe.query_reports["Container and Shipment Wise PNL"] = {
 	filters: [
 		{
@@ -20,14 +32,9 @@ frappe.query_reports["Container and Shipment Wise PNL"] = {
 			options: ["Shipment Wise", "Container Wise"],
 			default: "Shipment Wise",
 			reqd: 1,
-			on_change: () => {
-				// a container picked in Container Wise means nothing in Shipment Wise
-				if (frappe.query_report.get_filter_value("view") !== "Container Wise") {
-					frappe.query_report.set_filter_value("container", "");
-				} else {
-					frappe.query_report.refresh();
-				}
-			},
+			// a container picked in Container Wise means nothing in Shipment Wise
+			on_change: () =>
+				refresh_clearing_container(frappe.query_report.get_filter_value("view") !== "Container Wise"),
 		},
 		{
 			fieldname: "import_shipment",
@@ -39,10 +46,8 @@ frappe.query_reports["Container and Shipment Wise PNL"] = {
 				const company = frappe.query_report.get_filter_value("company");
 				return { filters: Object.assign({ status: ["!=", "Cancelled"] }, company ? { company } : {}) };
 			},
-			on_change: () => {
-				// keep the container only if it belongs to the newly picked shipment
-				frappe.query_report.set_filter_value("container", "");
-			},
+			// a container from another shipment would show nothing, so start the container over
+			on_change: () => refresh_clearing_container(true),
 		},
 		{
 			fieldname: "container",
