@@ -35,10 +35,10 @@
    "label": "Attachment"
   },
   {
+   "depends_on": "eval:doc.parenttype==\"Import Shipment\"",
    "fieldname": "final_document",
    "fieldtype": "Attach",
-   "label": "Final Document",
-   "depends_on": "eval:doc.parenttype==\"Import Shipment\""
+   "label": "Final Document"
   },
   {
    "default": "Pending",
@@ -46,7 +46,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Status",
-   "options": "Pending\nUploaded\nExpired",
+   "options": "Pending\nDraft Received\nUploaded\nExpired",
    "read_only": 1
   },
   {
@@ -91,7 +91,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-11-19 11:00:00.000000",
+ "modified": "2026-11-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Exim",
  "name": "Required Document",
