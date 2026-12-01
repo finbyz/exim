@@ -1,0 +1,224 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "field:packing_name",
+ "creation": "2026-12-01 12:05:36.684354",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "packing_name",
+  "brand",
+  "packing_type",
+  "box_type",
+  "cb_1",
+  "item",
+  "item_name",
+  "item_group",
+  "cb_2",
+  "disabled",
+  "weights_section",
+  "box_weight",
+  "net_weight_per_box",
+  "cb_3",
+  "gross_box_weight",
+  "boxes_per_pallet"
+ ],
+ "fields": [
+  {
+   "fieldname": "packing_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Packing Name / Code",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "brand",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Brand",
+   "options": "Brand"
+  },
+  {
+   "fieldname": "packing_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Packing Type",
+   "options": "Packing Type"
+  },
+  {
+   "fieldname": "box_type",
+   "fieldtype": "Link",
+   "label": "Box Type",
+   "options": "Box Type"
+  },
+  {
+   "fieldname": "cb_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Item",
+   "options": "Item"
+  },
+  {
+   "fetch_from": "item.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "item.item_group",
+   "fetch_if_empty": 1,
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Item Group",
+   "options": "Item Group"
+  },
+  {
+   "fieldname": "cb_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled"
+  },
+  {
+   "fieldname": "weights_section",
+   "fieldtype": "Section Break",
+   "label": "Weights"
+  },
+  {
+   "fieldname": "box_weight",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Box Weight (Kg)",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Defaults to the Box Weight",
+   "fieldname": "net_weight_per_box",
+   "fieldtype": "Float",
+   "label": "Net Weight per Box (Kg)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "cb_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gross_box_weight",
+   "fieldtype": "Float",
+   "label": "Gross Weight per Box (Kg)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "boxes_per_pallet",
+   "fieldtype": "Int",
+   "label": "Boxes per Pallet",
+   "non_negative": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-01 19:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Exim",
+ "name": "Packing Master",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Stock Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Stock User",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "search_fields": "brand,packing_type,item",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "packing_name",
+ "track_changes": 1
+}

@@ -155,6 +155,8 @@ fixtures = [
     {"dt": "Custom Field", "filters": [["module", "in", ["Exim"]]]},
     {"dt": "Property Setter", "filters": [["module", "in", ["Exim"]]]},
     {"dt": "Item", "filters": [["item_code", "in", ["Custom Duty"]]]},
+    # default points loaded on new Container Loading Sheets
+    {"dt": "Loading Checklist Template", "filters": [["name", "in", ["Standard Loading Checklist"]]]},
 ]
 override_whitelisted_methods = {
     "erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice": "exim.exim.utils.purchase_invoice.make_purchase_invoice",

@@ -1,0 +1,36 @@
+[
+ {
+  "docstatus": 0,
+  "doctype": "Loading Checklist Template",
+  "is_default": 1,
+  "items": [
+   {
+    "checklist_point": "Container clean, dry and free of odour"
+   },
+   {
+    "checklist_point": "Container pre-cooled, temperature set as per instructions"
+   },
+   {
+    "checklist_point": "Ventilation and humidity set as per instructions"
+   },
+   {
+    "checklist_point": "Temperature recorder (data logger) placed"
+   },
+   {
+    "checklist_point": "Boxes stacked as per load plan, no damaged boxes"
+   },
+   {
+    "checklist_point": "Pallets secured, lashing done"
+   },
+   {
+    "checklist_point": "Doors closed and locked properly"
+   },
+   {
+    "checklist_point": "Seal applied and seal number matches documents"
+   }
+  ],
+  "modified": "2026-12-01 12:06:55.297862",
+  "name": "Standard Loading Checklist",
+  "template_name": "Standard Loading Checklist"
+ }
+]

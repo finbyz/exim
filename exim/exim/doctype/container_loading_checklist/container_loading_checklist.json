@@ -1,0 +1,54 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-12-01 12:05:37.006672",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "checklist_point",
+  "status",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "columns": 5,
+   "fieldname": "checklist_point",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Checklist Point",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Yes / No",
+   "options": "\nYes\nNo"
+  },
+  {
+   "columns": 4,
+   "fieldname": "remarks",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Remarks"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-01 12:05:37.006672",
+ "modified_by": "Administrator",
+ "module": "Exim",
+ "name": "Container Loading Checklist",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,482 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "naming_series:",
+ "creation": "2026-12-01 12:05:37.143517",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "date",
+  "export_shipment",
+  "sales_order",
+  "customer",
+  "company",
+  "cb_1",
+  "container",
+  "container_type",
+  "seal_no",
+  "custom_seal_no",
+  "cb_2",
+  "vehicle_no",
+  "transporter",
+  "loading_location",
+  "loading_supervisor",
+  "loading_details_section",
+  "lot_no",
+  "temperature",
+  "packing_week",
+  "loading_week",
+  "cb_6",
+  "loading_start_time",
+  "loading_end_time",
+  "total_loading_time",
+  "port_cut_off",
+  "cb_7",
+  "data_logger_no_1",
+  "data_logger_no_2",
+  "photos_videos",
+  "items_section",
+  "items",
+  "totals_section",
+  "total_boxes",
+  "cb_3",
+  "total_net_weight",
+  "cb_4",
+  "total_gross_weight",
+  "fumigation_section",
+  "container_fumigation",
+  "cb_8",
+  "pallets_fumigation",
+  "cb_9",
+  "pallet_stamp_photos",
+  "checklist_section",
+  "checklist_template",
+  "checklist",
+  "more_section",
+  "remarks",
+  "cb_5",
+  "checked_by",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "default": "CLS-.YYYY.-.#####",
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Series",
+   "options": "CLS-.YYYY.-.#####",
+   "reqd": 1
+  },
+  {
+   "default": "Today",
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "export_shipment",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Export Shipment",
+   "options": "Export Shipment",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "export_shipment.sales_order",
+   "fetch_if_empty": 1,
+   "fieldname": "sales_order",
+   "fieldtype": "Link",
+   "label": "Sales Order",
+   "options": "Sales Order"
+  },
+  {
+   "fetch_from": "export_shipment.customer",
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "export_shipment.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "container",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Container Number",
+   "options": "Container",
+   "reqd": 1
+  },
+  {
+   "fieldname": "container_type",
+   "fieldtype": "Select",
+   "label": "Container Type",
+   "options": "\n20' Reefer\n40' Reefer\n40' HC Reefer\n20' GP\n40' GP\n40' HC"
+  },
+  {
+   "fieldname": "seal_no",
+   "fieldtype": "Data",
+   "label": "Line Seal No."
+  },
+  {
+   "fieldname": "custom_seal_no",
+   "fieldtype": "Data",
+   "label": "Custom Seal No."
+  },
+  {
+   "fieldname": "cb_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "vehicle_no",
+   "fieldtype": "Data",
+   "label": "Vehicle No."
+  },
+  {
+   "fetch_from": "export_shipment.transporter",
+   "fetch_if_empty": 1,
+   "fieldname": "transporter",
+   "fieldtype": "Link",
+   "label": "Transporter",
+   "options": "Supplier"
+  },
+  {
+   "description": "e.g. packhouse, town",
+   "fieldname": "loading_location",
+   "fieldtype": "Data",
+   "label": "Loading Location"
+  },
+  {
+   "fieldname": "loading_supervisor",
+   "fieldtype": "Data",
+   "label": "Loading Supervisor"
+  },
+  {
+   "fieldname": "loading_details_section",
+   "fieldtype": "Section Break",
+   "label": "Loading Details"
+  },
+  {
+   "fieldname": "lot_no",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Lot No."
+  },
+  {
+   "description": "Set point, e.g. +0.5 °C",
+   "fieldname": "temperature",
+   "fieldtype": "Data",
+   "label": "Temperature"
+  },
+  {
+   "fieldname": "packing_week",
+   "fieldtype": "Int",
+   "label": "Packing Week"
+  },
+  {
+   "fieldname": "loading_week",
+   "fieldtype": "Int",
+   "label": "Loading Week"
+  },
+  {
+   "fieldname": "cb_6",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "loading_start_time",
+   "fieldtype": "Datetime",
+   "label": "Loading Start Time"
+  },
+  {
+   "fieldname": "loading_end_time",
+   "fieldtype": "Datetime",
+   "label": "Loading End Time"
+  },
+  {
+   "fieldname": "total_loading_time",
+   "fieldtype": "Data",
+   "label": "Total Loading Time",
+   "read_only": 1
+  },
+  {
+   "fieldname": "port_cut_off",
+   "fieldtype": "Datetime",
+   "label": "Port Cut Off"
+  },
+  {
+   "fieldname": "cb_7",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "data_logger_no_1",
+   "fieldtype": "Data",
+   "label": "Data Logger No. 1"
+  },
+  {
+   "fieldname": "data_logger_no_2",
+   "fieldtype": "Data",
+   "label": "Data Logger No. 2"
+  },
+  {
+   "fieldname": "photos_videos",
+   "fieldtype": "Select",
+   "label": "Photos & Videos",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "items_section",
+   "fieldtype": "Section Break",
+   "label": "Items Loaded"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Container Loading Sheet Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "totals_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "total_boxes",
+   "fieldtype": "Int",
+   "label": "Total Boxes",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_net_weight",
+   "fieldtype": "Float",
+   "label": "Total Net Weight (Kg)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_gross_weight",
+   "fieldtype": "Float",
+   "label": "Total Gross Weight (Kg)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fumigation_section",
+   "fieldtype": "Section Break",
+   "label": "Fumigation & Photos"
+  },
+  {
+   "fieldname": "container_fumigation",
+   "fieldtype": "Check",
+   "label": "Container Fumigation"
+  },
+  {
+   "fieldname": "cb_8",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pallets_fumigation",
+   "fieldtype": "Check",
+   "label": "Pallets Fumigation"
+  },
+  {
+   "fieldname": "cb_9",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pallet_stamp_photos",
+   "fieldtype": "Check",
+   "label": "Pallets Stamps Photos"
+  },
+  {
+   "fieldname": "checklist_section",
+   "fieldtype": "Section Break",
+   "label": "Loading Checklist"
+  },
+  {
+   "fieldname": "checklist_template",
+   "fieldtype": "Link",
+   "label": "Checklist Template",
+   "options": "Loading Checklist Template"
+  },
+  {
+   "fieldname": "checklist",
+   "fieldtype": "Table",
+   "label": "Checklist",
+   "options": "Container Loading Checklist"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "more_section",
+   "fieldtype": "Section Break",
+   "label": "More Info"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "cb_5",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "__user",
+   "fieldname": "checked_by",
+   "fieldtype": "Link",
+   "label": "Checked By",
+   "options": "User"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Container Loading Sheet",
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-12-01 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Exim",
+ "name": "Container Loading Sheet",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Stock Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Stock User",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "search_fields": "export_shipment,container,customer",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "container",
+ "track_changes": 1
+}

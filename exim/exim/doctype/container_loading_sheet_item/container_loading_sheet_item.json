@@ -1,0 +1,179 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-12-01 12:05:37.065697",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "pallet_no",
+  "item_code",
+  "item_name",
+  "variety",
+  "packing",
+  "brand",
+  "packing_type",
+  "box_weight",
+  "gross_box_weight",
+  "cb_1",
+  "no_of_boxes",
+  "total_weight",
+  "gross_weight",
+  "source_section",
+  "farmer",
+  "farmer_name",
+  "cb_2",
+  "lot_no",
+  "pack_date",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "fieldname": "pallet_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Pallet No."
+  },
+  {
+   "columns": 2,
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item",
+   "options": "Item",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "item_code.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "variety",
+   "fieldtype": "Data",
+   "label": "Variety"
+  },
+  {
+   "columns": 2,
+   "fieldname": "packing",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Packing",
+   "options": "Packing Master"
+  },
+  {
+   "fetch_from": "packing.brand",
+   "fieldname": "brand",
+   "fieldtype": "Link",
+   "label": "Brand",
+   "options": "Brand",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "packing.packing_type",
+   "fieldname": "packing_type",
+   "fieldtype": "Data",
+   "label": "Packing Type",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "packing.box_weight",
+   "fieldname": "box_weight",
+   "fieldtype": "Float",
+   "label": "Box Weight (Net, Kg)",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "packing.gross_box_weight",
+   "fieldname": "gross_box_weight",
+   "fieldtype": "Float",
+   "label": "Gross Weight per Box (Kg)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "columns": 1,
+   "fieldname": "no_of_boxes",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "No. of Boxes",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "description": "No. of Boxes x Box Weight",
+   "fieldname": "total_weight",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Weight (Net, Kg)",
+   "read_only": 1
+  },
+  {
+   "description": "No. of Boxes x Gross Weight per Box",
+   "fieldname": "gross_weight",
+   "fieldtype": "Float",
+   "label": "Gross Weight (Kg)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_section",
+   "fieldtype": "Section Break",
+   "label": "Source"
+  },
+  {
+   "fieldname": "farmer",
+   "fieldtype": "Link",
+   "label": "Farmer Name",
+   "options": "Supplier"
+  },
+  {
+   "fetch_from": "farmer.supplier_name",
+   "fieldname": "farmer_name",
+   "fieldtype": "Data",
+   "label": "Farmer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "lot_no",
+   "fieldtype": "Data",
+   "label": "Lot No."
+  },
+  {
+   "fieldname": "pack_date",
+   "fieldtype": "Date",
+   "label": "Pack Date"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-01 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Exim",
+ "name": "Container Loading Sheet Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}
