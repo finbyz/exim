@@ -16,6 +16,12 @@ frappe.ui.form.on("Container Loading Sheet", {
 				: {}
 		);
 		frm.set_query("packing", "items", () => ({ filters: { disabled: 0 } }));
+		// Item: only the Export Shipment's items, while its Items table has rows
+		frm.set_query("item_code", "items", () =>
+			frm.__shipment_items && frm.__shipment_items.length
+				? { filters: { name: ["in", frm.__shipment_items] } }
+				: { filters: { disabled: 0 } }
+		);
 		// Farmer: suppliers of the "Farmer" group, on sites that have that group
 		frappe.db.exists("Supplier Group", "Farmer").then((has_group) => {
 			frm.set_query("farmer", "items", () => ({
@@ -114,7 +120,15 @@ function load_checklist(frm, template, replace) {
 
 function load_shipment_containers(frm) {
 	frm.__shipment_containers = [];
+	frm.__shipment_items = [];
 	if (!frm.doc.export_shipment) return;
+	frappe.call({
+		method: `${CLS_METHOD}.get_shipment_items`,
+		args: { export_shipment: frm.doc.export_shipment },
+		callback(r) {
+			frm.__shipment_items = r.message || [];
+		},
+	});
 	frappe.call({
 		method: `${CLS_METHOD}.get_shipment_containers`,
 		args: { export_shipment: frm.doc.export_shipment },

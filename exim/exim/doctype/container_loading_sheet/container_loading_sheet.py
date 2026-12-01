@@ -19,6 +19,7 @@ FARMER_GROUP = "Farmer"
 class ContainerLoadingSheet(Document):
 	def validate(self):
 		self.set_shipment_details()
+		self.validate_items_in_shipment()
 		self.validate_sales_order()
 		self.validate_duplicate()
 		self.set_checklist_from_template()
@@ -68,6 +69,23 @@ class ContainerLoadingSheet(Document):
 			limit=1,
 		)
 		return rows[0] if rows else None
+
+	def validate_items_in_shipment(self):
+		"""When the Export Shipment has an Items table, the sheet may only load those items (the shipment
+		rejects container rows with other items, so submitting would fail there with a less clear message)."""
+		allowed = get_shipment_item_codes(self.export_shipment)
+		if not allowed:
+			return
+		errors = [
+			_("Row #{0}: Item {1} is not in the Items table of Export Shipment {2}.").format(
+				row.idx, frappe.bold(row.item_code), frappe.bold(self.export_shipment)
+			)
+			for row in self.items
+			if row.item_code and row.item_code not in allowed
+		]
+		if errors:
+			errors.append(_("Use one of: {0}, or add the item to the Export Shipment first.").format(", ".join(sorted(allowed))))
+			frappe.throw("<br>".join(errors), title=_("Item not on the Export Shipment"))
 
 	def validate_sales_order(self):
 		if not self.sales_order or not self.customer:
@@ -191,6 +209,18 @@ class ContainerLoadingSheet(Document):
 		)
 
 
+def get_shipment_item_codes(export_shipment):
+	if not export_shipment:
+		return set()
+	return set(
+		frappe.get_all(
+			"Export Shipment Item",
+			filters={"parent": export_shipment, "parenttype": "Export Shipment", "item_code": ("is", "set")},
+			pluck="item_code",
+		)
+	)
+
+
 def get_default_template():
 	return frappe.db.get_value("Loading Checklist Template", {"is_default": 1}, "name")
 
@@ -210,6 +240,13 @@ def get_checklist(template=None):
 	frappe.has_permission("Container Loading Sheet", "read", throw=True)
 	template = template or get_default_template()
 	return {"template": template, "points": get_checklist_points(template) if template else []}
+
+
+@frappe.whitelist()
+def get_shipment_items(export_shipment):
+	"""Item codes of the Export Shipment's Items table, for the Item filter on the sheet rows."""
+	frappe.has_permission("Export Shipment", "read", doc=export_shipment, throw=True)
+	return sorted(get_shipment_item_codes(export_shipment))
 
 
 @frappe.whitelist()
