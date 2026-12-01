@@ -24,7 +24,11 @@ frappe.ui.form.on("Export Shipment", {
 				: {}
 		);
 
-		frm.set_query("item_code", "containers", () => ({ filters: { is_sales_item: 1 } }));
+		// Containers: only items from the Items table (any sales item while the Items table is empty)
+		frm.set_query("item_code", "containers", () => {
+			const items = [...new Set((frm.doc.items || []).map((r) => r.item_code).filter(Boolean))];
+			return { filters: items.length ? { name: ["in", items] } : { is_sales_item: 1 } };
+		});
 		frm.set_query("sales_invoice", "containers", () => ({
 			filters: {
 				docstatus: ["!=", 2],
@@ -70,6 +74,12 @@ frappe.ui.form.on("Export Shipment", {
 });
 
 frappe.ui.form.on("Export Shipment Container", {
+	packing(frm, cdt, cdn) {
+		set_packing_weights(cdt, cdn);
+	},
+	boxes(frm, cdt, cdn) {
+		set_packing_weights(cdt, cdn);
+	},
 	containers_add(frm, cdt, cdn) {
 		// new container row starts with the previous row's type, item and invoice
 		const rows = frm.doc.containers || [];
@@ -96,3 +106,47 @@ function add_final_costing_buttons(frm) {
 		frm.add_custom_button(__("Reopen Costing"), () => set_status("Delivered"));
 	}
 }
+
+// Net Weight = boxes x box weight and Gross = boxes x gross weight per box, from the row's Packing.
+// Rows filled by a Loading Sheet keep the sheet's figures (the server applies the same rule on save).
+function set_packing_weights(cdt, cdn) {
+	const row = locals[cdt][cdn];
+	if (!row.packing || row.loading_sheet) return;
+	frappe.db.get_value("Packing Master", row.packing, ["box_weight", "gross_box_weight"]).then((r) => {
+		const p = r.message || {};
+		const boxes = flt(row.boxes);
+		if (flt(p.box_weight)) frappe.model.set_value(cdt, cdn, "net_weight", flt(boxes * flt(p.box_weight), 3));
+		if (flt(p.gross_box_weight)) frappe.model.set_value(cdt, cdn, "gross_weight", flt(boxes * flt(p.gross_box_weight), 3));
+	});
+}
+
+// Items table: Amount = Qty x Rate, INR at the shipment exchange rate, and the Item Summary.
+// Same rule as ExportShipment.calculate_item_totals on the server.
+function calculate_export_items(frm) {
+	const rate = flt(frm.doc.exchange_rate) || 1;
+	let total_qty = 0;
+	let total_amount = 0;
+	let base_total = 0;
+	(frm.doc.items || []).forEach((row) => {
+		row.amount = flt(row.qty) * flt(row.rate);
+		row.base_rate = flt(row.rate) * rate;
+		row.base_amount = flt(row.amount) * rate;
+		total_qty += flt(row.qty);
+		total_amount += row.amount;
+		base_total += row.base_amount;
+	});
+	frm.refresh_field("items");
+	frm.set_value({ total_qty: total_qty, total_amount: total_amount, base_total_amount: base_total });
+}
+
+frappe.ui.form.on("Export Shipment Item", {
+	qty: calculate_export_items,
+	rate: calculate_export_items,
+	items_remove: calculate_export_items,
+});
+
+frappe.ui.form.on("Export Shipment", {
+	exchange_rate: calculate_export_items,
+	items_remove: calculate_export_items,
+});
+

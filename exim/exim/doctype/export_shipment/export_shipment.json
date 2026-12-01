@@ -19,6 +19,7 @@
   "status",
   "company",
   "currency",
+  "exchange_rate",
   "sales_order",
   "proforma_invoice_no",
   "proforma_invoice_date",
@@ -43,6 +44,13 @@
   "shipped_on",
   "arrived_on",
   "delivered_on",
+  "sec_items",
+  "items",
+  "sec_item_summary",
+  "total_qty",
+  "total_amount",
+  "col_item_summary",
+  "base_total_amount",
   "sec_containers",
   "containers",
   "sec_container_summary",
@@ -179,6 +187,15 @@
    "fieldtype": "Link",
    "label": "Currency",
    "options": "Currency"
+  },
+  {
+   "default": "1",
+   "description": "1 unit of Currency in company currency (INR)",
+   "fetch_from": "sales_order.conversion_rate",
+   "fetch_if_empty": 1,
+   "fieldname": "exchange_rate",
+   "fieldtype": "Float",
+   "label": "Exchange Rate"
   },
   {
    "fieldname": "sales_order",
@@ -325,6 +342,46 @@
    "fieldname": "delivered_on",
    "fieldtype": "Date",
    "label": "Delivered On"
+  },
+  {
+   "fieldname": "sec_items",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Export Shipment Item"
+  },
+  {
+   "fieldname": "sec_item_summary",
+   "fieldtype": "Section Break",
+   "label": "Item Summary"
+  },
+  {
+   "fieldname": "total_qty",
+   "fieldtype": "Float",
+   "label": "Total Qty",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_amount",
+   "fieldtype": "Currency",
+   "label": "Total Amount",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_item_summary",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "base_total_amount",
+   "fieldtype": "Currency",
+   "label": "Total Amount (INR)",
+   "options": "Company:company:default_currency",
+   "read_only": 1
   },
   {
    "fieldname": "sec_containers",
@@ -555,7 +612,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 13:07:17.284325",
+ "modified": "2026-12-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Exim",
  "name": "Export Shipment",

@@ -27,7 +27,10 @@ class ExportShipment(Document):
 		self.validate_dates()
 		self.set_status()
 		self.validate_sales_invoices()
+		self.validate_container_items()
+		self.set_packing_weights()
 		self.set_container_summary()
+		self.calculate_item_totals()
 		self.calculate_charge_totals()
 		self.calculate_final_costing()
 
@@ -135,6 +138,30 @@ class ExportShipment(Document):
 		if errors:
 			frappe.throw("<br>".join(dict.fromkeys(errors)), title=_("Invalid Sales Invoice"))
 
+	def set_packing_weights(self):
+		"""Rows with a Packing: Net Weight = boxes x box weight, Gross = boxes x gross weight per box.
+		Rows filled by a submitted Container Loading Sheet keep the sheet's figures."""
+		rows = [r for r in self.get("containers") or [] if r.get("packing") and not r.get("loading_sheet")]
+		if not rows:
+			return
+		packings = {
+			p.name: p
+			for p in frappe.get_all(
+				"Packing Master",
+				filters={"name": ("in", list({r.packing for r in rows}))},
+				fields=["name", "brand", "packing_type", "box_weight", "gross_box_weight"],
+			)
+		}
+		for row in rows:
+			p = packings.get(row.packing)
+			if not p:
+				continue
+			row.brand, row.packing_type, row.box_weight = p.brand, p.packing_type, p.box_weight
+			if flt(p.box_weight):
+				row.net_weight = flt(flt(row.boxes) * flt(p.box_weight), 3)
+			if flt(p.gross_box_weight):
+				row.gross_weight = flt(flt(row.boxes) * flt(p.gross_box_weight), 3)
+
 	def set_container_summary(self):
 		containers = list(dict.fromkeys(row.container for row in self.get("containers") or [] if row.container))
 		self.no_of_containers = len(containers)
@@ -142,6 +169,35 @@ class ExportShipment(Document):
 		self.total_boxes = sum(flt(row.boxes) for row in self.get("containers") or [])
 		self.total_net_weight = sum(flt(row.net_weight) for row in self.get("containers") or [])
 		self.total_gross_weight = sum(flt(row.gross_weight) for row in self.get("containers") or [])
+
+	def validate_container_items(self):
+		"""When the Items table has rows, container rows may only use those items."""
+		items = {row.item_code for row in self.get("items") or [] if row.item_code}
+		if not items:
+			return
+		errors = [
+			_("Row #{0}: Item {1} is not in the Items table.").format(row.idx, frappe.bold(row.item_code))
+			for row in self.get("containers") or []
+			if row.item_code and row.item_code not in items
+		]
+		if errors:
+			frappe.throw("<br>".join(errors), title=_("Invalid Container Item"))
+
+	def calculate_item_totals(self):
+		"""Items table: Amount = Qty x Rate, INR values at the shipment exchange rate, and the item summary."""
+		rate = flt(self.exchange_rate) or 1
+		total_qty = total_amount = base_total = 0.0
+		for row in self.get("items") or []:
+			row.currency = self.currency
+			row.amount = flt(row.qty) * flt(row.rate)
+			row.base_rate = flt(row.rate) * rate
+			row.base_amount = flt(row.amount) * rate
+			total_qty += flt(row.qty)
+			total_amount += flt(row.amount)
+			base_total += flt(row.base_amount)
+		self.total_qty = total_qty
+		self.total_amount = total_amount
+		self.base_total_amount = base_total
 
 	def calculate_charge_totals(self):
 		by_category = {"Shipping Line": 0.0, "Transport": 0.0, "Other": 0.0}
