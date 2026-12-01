@@ -54,6 +54,7 @@ def execute(filters=None):
 	shipments = get_shipments(filters)
 	containers = get_containers(shipments)
 	track_batches(containers)
+	add_invoice_purchases(shipments, containers)
 	finalise(containers)
 
 	if filters.container:
@@ -88,6 +89,14 @@ def get_shipments(filters):
 				filters={"container": filters.container, "parenttype": "Import Shipment"},
 				pluck="parent",
 				distinct=True,
+			)
+		)
+		# older shipments list containers only in the Container Nos text
+		names.update(
+			frappe.get_all(
+				"Import Shipment",
+				filters={"container_nos": ("like", f"%{filters.container}%")},
+				pluck="name",
 			)
 		)
 	if filters.import_shipment:
@@ -130,7 +139,7 @@ def get_containers(shipments):
 	container_rows = frappe.get_all(
 		"Import Shipment Container Details",
 		filters={"parent": ("in", names), "parenttype": "Import Shipment", "container": ("is", "set")},
-		fields=["parent", "container", "item_code"],
+		fields=["parent", "container", "item_code", "qty", "boxes"],
 		order_by="parent, idx",
 	)
 	item_rows = frappe.get_all(
@@ -148,12 +157,18 @@ def get_containers(shipments):
 	for s in shipments:
 		s.containers, s.item_codes, s.expenses, s.charges = [], set(), 0.0, defaultdict(float)
 		s.has_actual = s.has_estimate = False
+		s.container_qty = defaultdict(float)  # (container, item) -> qty, to share invoice purchases
 	for r in container_rows:
 		s = by_name[r.parent]
 		if r.container not in s.containers:
 			s.containers.append(r.container)
 		if r.item_code:
 			s.item_codes.add(r.item_code)
+			s.container_qty[(r.container, r.item_code)] += flt(r.qty) or flt(r.boxes)
+	for s in shipments:
+		# older shipments list their containers only in the Container Nos text
+		if not s.containers and s.container_nos:
+			s.containers = list(dict.fromkeys(c.strip() for c in s.container_nos.replace("\n", ",").split(",") if c.strip()))
 	for r in item_rows:
 		if r.product:
 			by_name[r.parent].item_codes.add(r.product)
@@ -172,9 +187,9 @@ def get_containers(shipments):
 
 	containers = []
 	for s in shipments:
-		n = len(s.containers)
-		share = s.expenses / n if n else 0.0
-		for c in s.containers:
+		names = s.containers or [None]
+		n = len(names)
+		for c in names:
 			containers.append(
 				frappe._dict(
 					key=(s.name, c),
@@ -182,12 +197,63 @@ def get_containers(shipments):
 					container=c,
 					shipment_date=s.shipment_date,
 					item_codes=s.item_codes,
-					expenses=share,
+					expenses=s.expenses / n,
 					charges={k: v / n for k, v in s.charges.items()},
 					batches=defaultdict(new_batch_stats),
+					untracked=False,
 				)
 			)
 	return containers
+
+
+def add_invoice_purchases(shipments, containers):
+	"""Purchases entered as Purchase Invoices linked to the shipment (import_shipment on the invoice or
+	its row), for shipments that have no batch-tracked purchase. Stock items only (charges such as CFS
+	are shipment expenses). The goods are shared over the shipment's containers by their Container
+	Details qty for the item (else equally). They cannot be traced to a sale without a batch, so they
+	stay as stock at landed cost and the block is marked as not batch-tracked."""
+	by_shipment = defaultdict(list)
+	for c in containers:
+		by_shipment[c.shipment].append(c)
+	untracked = [
+		s for s in shipments
+		if by_shipment.get(s.name) and not any(flt(b.purchase_qty) for c in by_shipment[s.name] for b in c.batches.values())
+	]
+	if not untracked:
+		return
+
+	has_header = frappe.get_meta("Purchase Invoice").has_field("import_shipment")
+	has_item = frappe.get_meta("Purchase Invoice Item").has_field("import_shipment")
+	if not (has_header or has_item):
+		return
+	shipment_of = "coalesce(nullif(pii.import_shipment, ''), pi.import_shipment)" if has_header and has_item else (
+		"pi.import_shipment" if has_header else "pii.import_shipment")
+	rows = frappe.db.sql(
+		f"""
+		select {shipment_of} as shipment, pii.item_code, pii.stock_qty as qty, pii.base_net_amount as amount
+		from `tabPurchase Invoice Item` pii
+		inner join `tabPurchase Invoice` pi on pi.name = pii.parent
+		inner join `tabItem` item on item.name = pii.item_code
+		where pi.docstatus = 1 and item.is_stock_item = 1 and {shipment_of} in %(shipments)s
+		""",
+		{"shipments": tuple(s.name for s in untracked)},
+		as_dict=True,
+	)
+	by_name = {s.name: s for s in untracked}
+	for r in rows:
+		s = by_name.get(r.shipment)
+		records = by_shipment.get(r.shipment) or []
+		if not s or not records:
+			continue
+		weights = [flt(s.container_qty.get((c.container, r.item_code))) for c in records]
+		total = sum(weights)
+		for c, w in zip(records, weights):
+			share = (w / total) if total else 1.0 / len(records)
+			stats = c.batches[_("{0} (invoice, no batch)").format(r.item_code)]
+			stats.item_code = r.item_code
+			stats.purchase_qty += flt(r.qty) * share
+			stats.purchase_value += flt(r.amount) * share
+			c.untracked = True
 
 
 def new_batch_stats():
@@ -277,7 +343,10 @@ def track_batches(containers):
 	cache = VoucherCache()
 	by_container = defaultdict(list)
 	for c in containers:
-		by_container[c.container].append(c)
+		if c.container:  # records of shipments without containers have no batches to follow
+			by_container[c.container].append(c)
+	if not by_container:
+		return
 
 	# 1. Purchases received in the shipment containers
 	purchase_entries = get_bundle_entries(container_names=list(by_container))
@@ -514,6 +583,8 @@ def get_entities(shipments, containers, filters):
 			entities.append(make_entity(s.name, title, rows, None if rows else dict(s.charges)))
 	else:
 		for c in containers:
+			if not c.container:
+				continue  # shipment without containers: shown in Shipment Wise only
 			title = _("Container: {0} (Shipment: {1})").format(c.container, c.shipment)
 			entities.append(make_entity(c.container, title, [c]))
 	return entities
@@ -551,6 +622,7 @@ def make_entity(label, title, containers, charges=None):
 	totals.expenses = sum(e.charges.values())
 	set_totals(totals)
 	e.totals = totals
+	e.untracked = any(c.get("untracked") for c in containers)
 	return e
 
 
@@ -644,7 +716,11 @@ def t_block(e, block_id, item_names, show_batches=False):
 		for n in range(max(len(lefts), len(rights))):
 			add(f"{parent}:{n}", parent, 2, "detail", lefts[n] if n < len(lefts) else None, rights[n] if n < len(rights) else None)
 
-	add("title", None, 0, "title", side(e.title), side(_("Status: {0}").format(t.status)))
+	status = _("Status: {0}").format(t.status)
+	if e.get("untracked"):
+		# purchase from Purchase Invoices without batches: sales cannot be traced, stock shown at cost
+		status += " | " + _("Purchase from invoices, no batch tracking")
+	add("title", None, 0, "title", side(e.title), side(status))
 	add("head", "title", 1, "side_head", side(_("Cost")), side(_("Realisation")))
 
 	# Purchase | Sales
@@ -786,4 +862,11 @@ def container_query(doctype, txt, searchfield, start, page_len, filters):
 		if r.container and r.container not in seen:
 			seen.add(r.container)
 			out.append([r.container, r.parent])
+	# older shipments: containers in the Container Nos text that are Container records
+	for s in frappe.get_list("Import Shipment", filters={"name": ("in", shipments), "container_nos": ("is", "set")},
+			fields=["name", "container_nos"], order_by="creation desc"):
+		for c in (x.strip() for x in s.container_nos.replace("\n", ",").split(",")):
+			if c and c not in seen and (not txt or txt.lower() in c.lower()) and frappe.db.exists("Container", c):
+				seen.add(c)
+				out.append([c, s.name])
 	return out[cint(start) : cint(start) + cint(page_len)]

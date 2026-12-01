@@ -59,7 +59,7 @@ frappe.query_reports["Container and Shipment Wise PNL"] = {
 			fieldname: "to_date",
 			label: __("To Date (ETA)"),
 			fieldtype: "Date",
-			default: frappe.datetime.get_today(),
+			// no default: in-transit shipments with an ETA after today must show too
 		},
 		{
 			fieldname: "show_batches",
