@@ -4,18 +4,11 @@
 const PNL_METHOD =
 	"exim.exim.report.container_and_shipment_wise_pnl.container_and_shipment_wise_pnl.container_query";
 
-// A filter with its own on_change replaces Frappe's automatic refresh, so these handlers must
-// always refresh. Clearing a filled Container refreshes through the Container filter itself;
-// otherwise refresh here (before, an already empty Container meant no refresh at all).
-function refresh_clearing_container(clear) {
-	const report = frappe.query_report;
-	if (clear && report.get_filter_value("container")) {
-		report.set_filter_value("container", "");
-	} else {
-		report.refresh();
-	}
-}
-
+// Filters use Frappe's standard change handling only: no on_change and no depends_on. A custom on_change
+// replaces Frappe's refresh, and a depends_on that hides a filter also resets it, which fires extra
+// refreshes that cancel each other. With neither, every filter change gives exactly one refresh.
+// The server handles every combination: a picked shipment or container ignores the date range, and a
+// container that is not on the picked shipment shows nothing.
 frappe.query_reports["Container and Shipment Wise PNL"] = {
 	filters: [
 		{
@@ -32,29 +25,22 @@ frappe.query_reports["Container and Shipment Wise PNL"] = {
 			options: ["Shipment Wise", "Container Wise"],
 			default: "Shipment Wise",
 			reqd: 1,
-			// a container picked in Container Wise means nothing in Shipment Wise
-			on_change: () =>
-				refresh_clearing_container(frappe.query_report.get_filter_value("view") !== "Container Wise"),
 		},
 		{
 			fieldname: "import_shipment",
 			label: __("Import Shipment"),
 			fieldtype: "Link",
 			options: "Import Shipment",
-			depends_on: "eval:doc.view",
 			get_query: () => {
 				const company = frappe.query_report.get_filter_value("company");
 				return { filters: Object.assign({ status: ["!=", "Cancelled"] }, company ? { company } : {}) };
 			},
-			// a container from another shipment would show nothing, so start the container over
-			on_change: () => refresh_clearing_container(true),
 		},
 		{
 			fieldname: "container",
 			label: __("Container"),
 			fieldtype: "Link",
 			options: "Container",
-			depends_on: "eval:doc.view == 'Container Wise'",
 			get_query: () => ({
 				query: PNL_METHOD,
 				filters: {
@@ -68,14 +54,12 @@ frappe.query_reports["Container and Shipment Wise PNL"] = {
 			label: __("From Date (ETA)"),
 			fieldtype: "Date",
 			default: frappe.datetime.add_months(frappe.datetime.get_today(), -12),
-			depends_on: "eval:!doc.import_shipment && !doc.container",
 		},
 		{
 			fieldname: "to_date",
 			label: __("To Date (ETA)"),
 			fieldtype: "Date",
 			default: frappe.datetime.get_today(),
-			depends_on: "eval:!doc.import_shipment && !doc.container",
 		},
 		{
 			fieldname: "show_batches",
