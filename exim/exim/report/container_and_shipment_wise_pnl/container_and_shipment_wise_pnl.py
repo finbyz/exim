@@ -757,7 +757,7 @@ def t_block(e, block_id, item_names, show_batches=False):
 	add("total", "title", 1, "total", side(_("Total"), amount=side_total, bold=1), side(_("Total"), amount=side_total, bold=1))
 
 	# Key figures
-	add("keys", "title", 1, "group", side(_("Key Figures"), bold=1), side(""))
+	add("keys", "title", 1, "group", side(_("Key Figures"), bold=1), side(_("Key Figures"), bold=1))
 	add_pairs(
 		"keys",
 		[
@@ -834,10 +834,30 @@ def get_report_summary(entities, currency):
 
 
 @frappe.whitelist()
+def container_options(txt=None, company=None, import_shipment=None):
+	"""Container filter (Autocomplete): enabled Container records only. With a shipment picked, only its
+	containers; the shipment each container came on is shown under it where known."""
+	conditions = {"enable": 1, "disable": 0}
+	if txt:
+		conditions["name"] = ("like", f"%{txt}%")
+	enabled = frappe.get_all("Container", filters=conditions, pluck="name", order_by="creation desc")
+	shipment_of = {c: shipment for c, shipment in reversed(get_shipment_containers(txt or "", company, import_shipment))}
+	if import_shipment:
+		enabled = [c for c in enabled if c in shipment_of]
+	return [{"value": c, "label": c, "description": shipment_of.get(c) or ""} for c in enabled[:100]]
+
+
+@frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
 def container_query(doctype, txt, searchfield, start, page_len, filters):
-	"""Container filter: containers of the selected Import Shipment (else of every shipment the user can read)."""
+	"""Container Link query: containers of the selected Import Shipment that are Container records."""
 	filters = frappe._dict(filters or {})
+	rows = [r for r in get_shipment_containers(txt, filters.company, filters.import_shipment) if frappe.db.exists("Container", r[0])]
+	return rows[cint(start) : cint(start) + cint(page_len)]
+
+
+def get_shipment_containers(txt, company=None, import_shipment=None):
+	filters = frappe._dict(company=company, import_shipment=import_shipment)
 	conditions = {"status": ("!=", "Cancelled")}
 	if filters.company:
 		conditions["company"] = filters.company
@@ -862,11 +882,11 @@ def container_query(doctype, txt, searchfield, start, page_len, filters):
 		if r.container and r.container not in seen:
 			seen.add(r.container)
 			out.append([r.container, r.parent])
-	# older shipments: containers in the Container Nos text that are Container records
+	# older shipments: containers kept only in the Container Nos text
 	for s in frappe.get_list("Import Shipment", filters={"name": ("in", shipments), "container_nos": ("is", "set")},
 			fields=["name", "container_nos"], order_by="creation desc"):
 		for c in (x.strip() for x in s.container_nos.replace("\n", ",").split(",")):
-			if c and c not in seen and (not txt or txt.lower() in c.lower()) and frappe.db.exists("Container", c):
+			if c and c not in seen and (not txt or txt.lower() in c.lower()):
 				seen.add(c)
 				out.append([c, s.name])
-	return out[cint(start) : cint(start) + cint(page_len)]
+	return out
