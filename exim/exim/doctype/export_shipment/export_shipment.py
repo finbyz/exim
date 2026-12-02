@@ -610,6 +610,21 @@ def make_from_shipment(source_name, target_doctype):
 			_("Export Shipment {0} has no items linked to a Sales Order.").format(frappe.bold(source_name))
 		)
 
+	# what earlier invoices / delivery notes of this shipment already have, drafts included
+	done = get_qty_against_shipment(source_name, target_doctype)
+	qty_by_so_item = {
+		name: qty - flt(done.get(name)) for name, qty in qty_by_so_item.items() if qty - flt(done.get(name)) > 0.0001
+	}
+	so_by_item = {name: so for name, so in so_by_item.items() if name in qty_by_so_item}
+	if not qty_by_so_item:
+		frappe.throw(
+			_("Export Shipment {0} is already fully {1}. Open the existing {2} from its Connections.").format(
+				frappe.bold(source_name),
+				_("billed") if target_doctype == "Sales Invoice" else _("delivered"),
+				_(target_doctype),
+			)
+		)
+
 	target = None
 	for so in dict.fromkeys(so_by_item.values()):
 		children = [name for name, parent in so_by_item.items() if parent == so]
@@ -642,8 +657,93 @@ def make_from_shipment(source_name, target_doctype):
 	return target
 
 
+def get_qty_against_shipment(shipment, doctype, exclude=None):
+	"""{Sales Order Item: qty} on Sales Invoices / Delivery Notes of this Export Shipment that are not
+	cancelled (drafts count, so two drafts cannot take the same qty) and are not returns."""
+	parent = frappe.qb.DocType(doctype)
+	child = frappe.qb.DocType(f"{doctype} Item")
+	query = (
+		frappe.qb.from_(child)
+		.join(parent)
+		.on(parent.name == child.parent)
+		.select(child.so_detail, frappe.query_builder.functions.Sum(child.qty))
+		.where(
+			(parent.export_shipment == shipment)
+			& (parent.docstatus < 2)
+			& (parent.is_return == 0)
+			& (child.parenttype == doctype)
+			& child.so_detail.isnotnull()
+			& (child.so_detail != "")
+		)
+		.groupby(child.so_detail)
+	)
+	if exclude:
+		query = query.where(parent.name != exclude)
+	return {name: flt(qty) for name, qty in query.run()}
+
+
+def validate_qty_against_shipment(doc):
+	"""Order lines on this invoice / delivery note, with the others of the same shipment, cannot go
+	over the shipment's qty, and order lines that are not on the shipment cannot be added."""
+	if doc.get("is_return"):
+		return
+	shipped = defaultdict(float)
+	for row in frappe.get_all(
+		"Export Shipment Item",
+		filters={"parent": doc.export_shipment, "parenttype": "Export Shipment"},
+		fields=["sales_order_item", "qty"],
+	):
+		if row.sales_order_item:
+			shipped[row.sales_order_item] += flt(row.qty)
+	if not shipped:
+		# older shipments without order lines: nothing to check against
+		return
+
+	this_doc = defaultdict(float)
+	first_row = {}
+	for row in doc.get("items") or []:
+		if row.get("so_detail"):
+			this_doc[row.so_detail] += flt(row.qty)
+			first_row.setdefault(row.so_detail, row)
+	if not this_doc:
+		return
+
+	is_new = doc.is_new() or not doc.name or doc.name.startswith("new-")
+	others = get_qty_against_shipment(doc.export_shipment, doc.doctype, exclude=None if is_new else doc.name)
+	errors = []
+	for so_detail, qty in this_doc.items():
+		row = first_row[so_detail]
+		if so_detail not in shipped:
+			errors.append(
+				_("Row #{0}: Item {1} is not on Export Shipment {2}.").format(
+					row.idx, frappe.bold(row.item_code), frappe.bold(doc.export_shipment)
+				)
+			)
+			continue
+		already = flt(others.get(so_detail))
+		if qty + already > shipped[so_detail] + 0.0001:
+			errors.append(
+				_(
+					"Row #{0}: {1} of Item {2} is more than Export Shipment {3} has left.<br>"
+					"Shipped {4}, already on other {5}s {6}, left {7}."
+				).format(
+					row.idx,
+					flt(qty),
+					frappe.bold(row.item_code),
+					frappe.bold(doc.export_shipment),
+					shipped[so_detail],
+					_(doc.doctype),
+					already,
+					max(0.0, shipped[so_detail] - already),
+				)
+			)
+	if errors:
+		frappe.throw("<br>".join(errors), title=_("Qty Exceeds Export Shipment"))
+
+
 def validate_linked_shipment(doc, method=None):
-	"""Sales Invoice / Delivery Note with an Export Shipment: same customer and currency."""
+	"""Sales Invoice / Delivery Note with an Export Shipment: same customer and currency, and no more
+	than the shipment's qty across all its invoices / delivery notes."""
 	if not doc.get("export_shipment"):
 		return
 	shipment = frappe.db.get_value(
@@ -663,6 +763,7 @@ def validate_linked_shipment(doc, method=None):
 				frappe.bold(doc.export_shipment), shipment.currency, _(doc.doctype), doc.currency
 			)
 		)
+	validate_qty_against_shipment(doc)
 
 
 def update_shipment_from_invoice(doc, method=None):
