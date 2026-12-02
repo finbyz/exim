@@ -14,7 +14,7 @@ def get_data():
 			"Sales Order": "sales_order",
 			"Sales Invoice": ["containers", "sales_invoice"],
 		},
-		"transactions": [{"label": _("Sales"), "items": ["Sales Order", "Sales Invoice"]}],
+		"transactions": [{"label": _("Sales"), "items": ["Sales Order", "Sales Invoice", "Delivery Note"]}],
 	}
 	# Container Loading Sheet is planned; show it once the doctype exists
 	if frappe.db.exists("DocType", "Container Loading Sheet"):

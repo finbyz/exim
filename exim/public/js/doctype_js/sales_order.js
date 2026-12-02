@@ -66,6 +66,14 @@ frappe.ui.form.on("Sales Order", {
                         frm: frm
                     });
                 }, __("Create"));
+                if (frm.doc.status !== "On Hold") {
+                    frm.add_custom_button(__("Export Shipment"), function () {
+                        frappe.model.open_mapped_doc({
+                            method: "exim.exim.doctype.export_shipment.export_shipment.make_export_shipment",
+                            frm: frm
+                        });
+                    }, __("Create"));
+                }
             }
         }
     },

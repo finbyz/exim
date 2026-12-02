@@ -6,6 +6,7 @@ frappe.ui.form.on("Export Shipment", {
 		const supplier_group = (group) => () => ({ filters: { supplier_group: group } });
 		frm.set_query("shipping_line", supplier_group("Shipping Line"));
 		frm.set_query("cha", supplier_group("CHA"));
+		frm.set_query("transporter", () => ({ filters: { disabled: 0 } }));
 
 		frm.set_query("sales_order", () => ({
 			filters: {
@@ -50,6 +51,7 @@ frappe.ui.form.on("Export Shipment", {
 
 	refresh(frm) {
 		add_final_costing_buttons(frm);
+		add_sales_order_buttons(frm);
 	},
 
 	port_of_loading(frm) {
@@ -92,6 +94,47 @@ frappe.ui.form.on("Export Shipment Container", {
 		frm.refresh_field("containers");
 	},
 });
+
+const ES_METHOD = "exim.exim.doctype.export_shipment.export_shipment";
+
+// Items come from Sales Orders (only the qty still to ship), and the shipment makes its own
+// Sales Invoice and Delivery Note with its qty and shipping details.
+function add_sales_order_buttons(frm) {
+	if (frm.doc.status !== "Final Costing") {
+		frm.add_custom_button(
+			__("Sales Order"),
+			() =>
+				erpnext.utils.map_current_doc({
+					method: `${ES_METHOD}.make_export_shipment`,
+					source_doctype: "Sales Order",
+					target: frm,
+					setters: { customer: frm.doc.customer || undefined },
+					get_query_filters: {
+						docstatus: 1,
+						status: ["not in", ["Closed", "On Hold", "Completed"]],
+						...(frm.doc.company ? { company: frm.doc.company } : {}),
+						...(frm.doc.currency ? { currency: frm.doc.currency } : {}),
+					},
+					allow_child_item_selection: true,
+					child_fieldname: "items",
+					child_columns: ["item_code", "item_name", "qty", "rate"],
+				}),
+			__("Get Items From")
+		);
+	}
+	const has_order_lines = (frm.doc.items || []).some((r) => r.sales_order_item);
+	if (frm.is_new() || frm.is_dirty() || !has_order_lines) return;
+	frm.add_custom_button(
+		__("Sales Invoice"),
+		() => frappe.model.open_mapped_doc({ method: `${ES_METHOD}.make_sales_invoice`, frm }),
+		__("Create")
+	);
+	frm.add_custom_button(
+		__("Delivery Note"),
+		() => frappe.model.open_mapped_doc({ method: `${ES_METHOD}.make_delivery_note`, frm }),
+		__("Create")
+	);
+}
 
 // Status is set from the milestone dates on save. Final Costing is the one manual step.
 function add_final_costing_buttons(frm) {

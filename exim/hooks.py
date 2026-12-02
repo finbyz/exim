@@ -177,9 +177,21 @@ doc_events = {
     },
     "Sales Invoice": {
         "before_save": "exim.exim.doc_events.sales_invoice.before_save",
-        "validate": "exim.exim.doc_events.sales_invoice.validate",
-        "on_submit": "exim.exim.doc_events.sales_invoice.on_submit",
-        "on_cancel": "exim.exim.doc_events.sales_invoice.on_cancel",
+        "validate": [
+            "exim.exim.doc_events.sales_invoice.validate",
+            "exim.exim.doctype.export_shipment.export_shipment.validate_linked_shipment",
+        ],
+        "on_submit": [
+            "exim.exim.doc_events.sales_invoice.on_submit",
+            "exim.exim.doctype.export_shipment.export_shipment.update_shipment_from_invoice",
+        ],
+        "on_cancel": [
+            "exim.exim.doc_events.sales_invoice.on_cancel",
+            "exim.exim.doctype.export_shipment.export_shipment.update_shipment_from_invoice",
+        ],
+    },
+    "Delivery Note": {
+        "validate": "exim.exim.doctype.export_shipment.export_shipment.validate_linked_shipment",
     },
     "Purchase Invoice": {
         "validate": "exim.exim.utils.purchase_invoice.validate_purchase_invoice",
@@ -247,5 +259,8 @@ jinja = {
 pdf_generator = ["exim.exim.utils.shipment_attachments.attachments_pdf_generator"]
 
 # NewV16: make sure the monkey patches in this file are applied in every worker process
+# Journal Entry types used by the drawback and RoDTEP entries
+after_migrate = ["exim.exim.utils.voucher_types.add_exim_voucher_types"]
+
 before_request = ["exim.ensure_monkey_patches"]
 before_job = ["exim.ensure_monkey_patches"]
