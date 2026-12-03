@@ -151,6 +151,8 @@ class ContainerLoadingSheet(Document):
 		for row in self.get("pallet_plan") or []:
 			if not row.packing:
 				continue
+			if not flt(frappe.db.get_value("Packing Master", row.packing, "net_weight_per_box")):
+				frappe.throw(_("Set Net Weight per Box in Packing {0}.").format(frappe.bold(row.packing)))
 			capacity = get_capacity(row.packing, self.container_type)
 			if not capacity:
 				frappe.throw(

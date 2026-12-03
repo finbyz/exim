@@ -8,3 +8,7 @@ def execute():
 	frappe.db.sql(
 		"update `tabPacking Master` set net_weight_per_box = box_weight where ifnull(net_weight_per_box, 0) = 0"
 	)
+	missing = frappe.db.sql_list("select name from `tabPacking Master` where ifnull(net_weight_per_box, 0) = 0")
+	if missing:
+		# Net Weight per Box is mandatory now; these cannot be saved until it is entered
+		print("Packing Master without a weight, enter Net Weight per Box: " + ", ".join(missing))

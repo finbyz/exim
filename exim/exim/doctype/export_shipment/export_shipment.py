@@ -396,6 +396,10 @@ class ExportShipment(Document):
 	def validate_container_reuse(self):
 		"""A container can be on one live shipment only; it can go on another once the first is delivered."""
 		containers = {row.container for row in self.get("containers") or [] if row.container}
+		# only containers added in this save: shipments that already share one stay editable
+		before = self.get_doc_before_save()
+		if before:
+			containers -= {row.container for row in before.get("containers") or []}
 		if not containers:
 			return
 		rows = frappe.get_all(
