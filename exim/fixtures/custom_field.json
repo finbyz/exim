@@ -4355,7 +4355,7 @@
   "docstatus": 0,
   "doctype": "Custom Field",
   "dt": "Sales Invoice Item",
-  "fetch_from": "item_code.rodtep_rates",
+  "fetch_from": "item_code.max_rodtep_rate",
   "fetch_if_empty": 0,
   "fieldname": "max_rodtep_rate",
   "fieldtype": "Percent",

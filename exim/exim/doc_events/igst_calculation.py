@@ -7,26 +7,23 @@ def cal_igst(self, method):
 		if igst_acc:
 			if not self.taxes:
 				zero_igst(self)
-			else:
-				for tax in self.taxes:
-					if tax.account_head == igst_acc:
-						item_wise_tax_detail = tax.item_wise_tax_detail
-						
-						# Check if item_wise_tax_detail is a string and convert it to a dictionary
-						if isinstance(item_wise_tax_detail, str):
-							item_wise_tax_detail = frappe.parse_json(item_wise_tax_detail)
-						
-						for item, tax_detail in item_wise_tax_detail.items():
-							igst_rate, igst_amount = tax_detail
-							update_sales_invoice_item(self, item, igst_rate, igst_amount)
-					else:
-						zero_igst(self)
+				return
 
-def update_sales_invoice_item(self, item_code, igst_rate, igst_amount):
-	# Find the Sales Invoice Item corresponding to the item_code
+			# v16: item wise tax details live in the parent's `item_wise_tax_details`
+			# child table (item_row, tax_row, rate, amount), not on the tax row.
+			igst_rows = {tax.name for tax in self.taxes if tax.account_head == igst_acc}
+			zero_igst(self)
+			if not igst_rows:
+				return
+
+			for detail in self.get("item_wise_tax_details") or []:
+				if detail.tax_row in igst_rows:
+					update_sales_invoice_item(self, detail.item_row, detail.rate, detail.amount)
+
+def update_sales_invoice_item(self, item_row, igst_rate, igst_amount):
+	# Find the Sales Invoice Item by its row name
 	for item in self.items:
-		if item.item_code == item_code:
-			# Set the IGST Rate and IGST Amount
+		if item.name == item_row:
 			item.igst_rate = igst_rate
 			item.igst_amount = igst_amount
 			break
