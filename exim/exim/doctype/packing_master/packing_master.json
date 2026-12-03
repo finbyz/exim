@@ -3,7 +3,7 @@
  "allow_bulk_edit": 1,
  "allow_rename": 1,
  "autoname": "field:packing_name",
- "creation": "2026-12-01 12:05:36.684354",
+ "creation": "2026-12-01 15:29:02.929171",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
@@ -19,11 +19,11 @@
   "cb_2",
   "disabled",
   "weights_section",
-  "box_weight",
   "net_weight_per_box",
   "cb_3",
   "gross_box_weight",
-  "boxes_per_pallet"
+  "capacity_section",
+  "container_capacity"
  ],
  "fields": [
   {
@@ -99,19 +99,13 @@
    "label": "Weights"
   },
   {
-   "fieldname": "box_weight",
-   "fieldtype": "Float",
-   "in_list_view": 1,
-   "label": "Box Weight (Kg)",
-   "non_negative": 1,
-   "reqd": 1
-  },
-  {
    "description": "Defaults to the Box Weight",
    "fieldname": "net_weight_per_box",
    "fieldtype": "Float",
-   "label": "Net Weight per Box (Kg)",
-   "non_negative": 1
+   "in_list_view": 1,
+   "label": "Net Weight per Box",
+   "non_negative": 1,
+   "reqd": 1
   },
   {
    "fieldname": "cb_3",
@@ -124,16 +118,21 @@
    "non_negative": 1
   },
   {
-   "fieldname": "boxes_per_pallet",
-   "fieldtype": "Int",
-   "label": "Boxes per Pallet",
-   "non_negative": 1
+   "fieldname": "capacity_section",
+   "fieldtype": "Section Break",
+   "label": "Container Capacity"
+  },
+  {
+   "fieldname": "container_capacity",
+   "fieldtype": "Table",
+   "label": "Container Capacity",
+   "options": "Packing Container Capacity"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 19:00:00.000000",
+ "modified": "2026-12-03 10:35:51.988335",
  "modified_by": "Administrator",
  "module": "Exim",
  "name": "Packing Master",

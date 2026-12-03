@@ -1,0 +1,86 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-12-03 10:35:28.064259",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "container_type",
+  "boxes_per_pallet",
+  "pallets_per_container",
+  "total_boxes",
+  "net_weight_per_pallet",
+  "net_weight_per_container"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "container_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Container Type",
+   "options": "Container Type",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "description": "0 = loose, no pallets",
+   "fieldname": "boxes_per_pallet",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Boxes per Pallet",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "pallets_per_container",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Pallets per Container",
+   "mandatory_depends_on": "eval:cint(doc.boxes_per_pallet) > 0"
+  },
+  {
+   "columns": 2,
+   "description": "Entered directly for loose packing",
+   "fieldname": "total_boxes",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Total Boxes",
+   "read_only_depends_on": "eval:cint(doc.boxes_per_pallet) > 0"
+  },
+  {
+   "columns": 1,
+   "fieldname": "net_weight_per_pallet",
+   "fieldtype": "Float",
+   "label": "Net Weight per Pallet",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "net_weight_per_container",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Net Weight per Container",
+   "precision": "3",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-03 10:35:28.064259",
+ "modified_by": "Administrator",
+ "module": "Exim",
+ "name": "Packing Container Capacity",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

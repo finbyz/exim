@@ -16,6 +16,11 @@ frappe.ui.form.on("Container Loading Sheet", {
 				: {}
 		);
 		frm.set_query("packing", "items", () => ({ filters: { disabled: 0 } }));
+		frm.set_query("container_type", () => ({ filters: { disabled: 0 } }));
+		// Pallet Plan: packings that have a capacity row for the chosen container type
+		frm.set_query("packing", "pallet_plan", () => ({
+			filters: { disabled: 0 },
+		}));
 		// Item: only the Export Shipment's items, while its Items table has rows
 		frm.set_query("item_code", "items", () =>
 			frm.__shipment_items && frm.__shipment_items.length
@@ -38,8 +43,25 @@ frappe.ui.form.on("Container Loading Sheet", {
 		if (frm.doc.export_shipment) load_shipment_containers(frm);
 	},
 
+	refresh(frm) {
+		if (frm.doc.docstatus === 0) {
+			frm.add_custom_button(__("Make Pallet Plan"), () => make_pallet_plan(frm));
+		}
+	},
+
 	export_shipment(frm) {
 		load_shipment_containers(frm);
+	},
+
+	container_type(frm) {
+		// boxes per pallet and max pallets follow the container type: refresh every plan row
+		(frm.doc.pallet_plan || []).forEach((row) => {
+			if (row.packing) fetch_plan_capacity(frm, row.doctype, row.name, true);
+		});
+	},
+
+	pallet_plan_remove(frm) {
+		calculate_plan(frm);
 	},
 
 	container(frm) {
@@ -67,6 +89,30 @@ frappe.ui.form.on("Container Loading Sheet", {
 
 	items_remove(frm) {
 		calculate_totals(frm);
+	},
+});
+
+frappe.ui.form.on("Container Pallet Plan", {
+	packing(frm, cdt, cdn) {
+		const row = locals[cdt][cdn];
+		if (row.packing && !row.item_code) {
+			frappe.db.get_value("Packing Master", row.packing, "item").then((r) => {
+				if (r.message && r.message.item) frappe.model.set_value(cdt, cdn, "item_code", r.message.item);
+			});
+		}
+		if (!frm.doc.container_type) {
+			frappe.msgprint(__("Select the Container Type first."));
+			return;
+		}
+		fetch_plan_capacity(frm, cdt, cdn, false);
+	},
+	no_of_pallets(frm, cdt, cdn) {
+		calculate_plan_row(cdt, cdn);
+		calculate_plan(frm);
+	},
+	boxes_per_pallet(frm, cdt, cdn) {
+		calculate_plan_row(cdt, cdn);
+		calculate_plan(frm);
 	},
 });
 
@@ -157,4 +203,64 @@ function calculate_totals(frm) {
 		gross += flt(r.gross_weight);
 	});
 	frm.set_value({ total_boxes: boxes, total_net_weight: flt(net, 3), total_gross_weight: flt(gross, 3) });
+}
+
+// ---------------------------------------------------------------- pallet plan
+
+function fetch_plan_capacity(frm, cdt, cdn, keep_pallets) {
+	const row = locals[cdt][cdn];
+	frappe.call({
+		method: `${CLS_METHOD}.get_packing_capacity`,
+		args: { packing: row.packing, container_type: frm.doc.container_type },
+		callback(r) {
+			const cap = r.message;
+			if (!cap) return;
+			const values = { boxes_per_pallet: cint(cap.boxes_per_pallet), item_code: cap.item_code };
+			if (cap.variety && !row.variety) values.variety = cap.variety;
+			if (!keep_pallets) {
+				// a new packing starts with the pallet space the other rows leave free
+				const used = (frm.doc.pallet_plan || [])
+					.filter((p) => p.name !== row.name)
+					.reduce((n, p) => n + cint(p.no_of_pallets), 0);
+				values.no_of_pallets = cint(cap.boxes_per_pallet) ? Math.max(cint(cap.pallets_per_container) - used, 0) : 0;
+			}
+			frappe.model.set_value(cdt, cdn, values).then(() => {
+				calculate_plan_row(cdt, cdn);
+				calculate_plan(frm);
+			});
+		},
+	});
+}
+
+function calculate_plan_row(cdt, cdn) {
+	const row = locals[cdt][cdn];
+	if (cint(row.boxes_per_pallet) > 0) {
+		frappe.model.set_value(cdt, cdn, "total_boxes", cint(row.no_of_pallets) * cint(row.boxes_per_pallet));
+	}
+}
+
+function calculate_plan(frm) {
+	const pallets = (frm.doc.pallet_plan || []).reduce((n, r) => n + cint(r.no_of_pallets), 0);
+	if (!(frm.doc.items || []).length) frm.set_value("total_pallets", pallets);
+}
+
+function make_pallet_plan(frm) {
+	const run = (confirmed) =>
+		frm.call({
+			doc: frm.doc,
+			method: "make_pallet_plan",
+			args: { confirmed: confirmed ? 1 : 0 },
+			freeze: true,
+		}).then((r) => {
+			if (r.message && r.message.needs_confirm) {
+				frappe.confirm(
+					__("Some generated rows already have a Farmer or Packed Date. Replace them with a new pallet plan?"),
+					() => run(true)
+				);
+				return;
+			}
+			frm.dirty();
+			frm.refresh();
+		});
+	run(false);
 }

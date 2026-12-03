@@ -23,7 +23,13 @@ class ContainerLoadingSheet(Document):
 		self.validate_sales_order()
 		self.validate_duplicate()
 		self.set_checklist_from_template()
+		self.validate_container_type()
+		self.set_pallet_plan_rows()
+		self.validate_item_boxes()
 		self.calculate_totals()
+		self.set_brand()
+		self.set_pallet_totals()
+		self.set_packing_summary()
 		self.set_total_loading_time()
 
 	def before_submit(self):
@@ -123,6 +129,151 @@ class ContainerLoadingSheet(Document):
 		for point in get_checklist_points(self.checklist_template) if self.checklist_template else []:
 			self.append("checklist", {"checklist_point": point})
 
+	# ------------------------------------------------------------------ pallet plan
+
+	def validate_container_type(self):
+		"""A disabled Container Type or Packing cannot be newly picked (rows already saved stay valid)."""
+		before = self.get_doc_before_save()
+		if self.container_type and (not before or before.container_type != self.container_type):
+			if frappe.db.get_value("Container Type", self.container_type, "disabled"):
+				frappe.throw(_("Container Type {0} is disabled.").format(frappe.bold(self.container_type)))
+
+		known = set()
+		if before:
+			known = {r.packing for r in before.get("pallet_plan") or []} | {r.packing for r in before.get("items") or []}
+		rows = list(self.get("pallet_plan") or []) + list(self.get("items") or [])
+		for packing in {r.packing for r in rows if r.packing} - known:
+			if frappe.db.get_value("Packing Master", packing, "disabled"):
+				frappe.throw(_("Packing {0} is disabled.").format(frappe.bold(packing)))
+
+	def set_pallet_plan_rows(self):
+		"""Boxes per pallet (from the packing's capacity for this container type, editable) and row totals."""
+		for row in self.get("pallet_plan") or []:
+			if not row.packing:
+				continue
+			capacity = get_capacity(row.packing, self.container_type)
+			if not capacity:
+				frappe.throw(
+					_("Set container capacity for {0} in Packing {1}").format(
+						frappe.bold(self.container_type), frappe.bold(row.packing)
+					)
+				)
+			if not cint(row.boxes_per_pallet):
+				row.boxes_per_pallet = capacity.boxes_per_pallet
+			if cint(capacity.boxes_per_pallet) == 0:
+				# loose: no pallets, one block of boxes
+				row.no_of_pallets = 0
+				row.total_boxes = cint(capacity.total_boxes)
+			else:
+				row.total_boxes = cint(row.no_of_pallets) * cint(row.boxes_per_pallet)
+
+	def validate_item_boxes(self):
+		if not self.get("pallet_plan"):
+			return
+		for row in self.items:
+			if cint(row.no_of_boxes) <= 0:
+				frappe.throw(_("Row #{0}: No. of Boxes must be more than 0.").format(row.idx))
+
+	def set_brand(self):
+		first = next((r for r in list(self.get("pallet_plan") or []) + list(self.items) if r.packing), None)
+		self.brand = frappe.db.get_value("Packing Master", first.packing, "brand") if first else None
+
+	def set_pallet_totals(self):
+		"""Pallets in the sheet against what the container type holds. Max pallets is the smallest
+		pallets-per-container among the planned packings (a mixed load cannot beat the tightest one)."""
+		plan = [r for r in self.get("pallet_plan") or [] if r.packing]
+		if self.items:
+			self.total_pallets = len([r for r in self.items if (r.pallet_no or "").strip().upper() != "LOOSE"])
+		else:
+			self.total_pallets = sum(cint(r.no_of_pallets) for r in plan)
+
+		limits = []
+		for r in plan:
+			cap = get_capacity(r.packing, self.container_type)
+			if cap and cint(cap.boxes_per_pallet) > 0:
+				limits.append(cint(cap.pallets_per_container))
+		self.max_pallets = min(limits) if limits else 0
+		self.capacity_used = flt(self.total_pallets * 100.0 / self.max_pallets, 2) if self.max_pallets else 0
+
+		if plan and self.max_pallets and self.total_pallets > self.max_pallets:
+			frappe.throw(
+				_("Total pallets ({0}) are more than {1} can hold ({2}).").format(
+					self.total_pallets, frappe.bold(self.container_type), self.max_pallets
+				),
+				title=_("Container over capacity"),
+			)
+
+	def set_packing_summary(self):
+		"""Boxes and weights grouped by packing and variety, for the bottom block of the printed sheet."""
+		groups = {}
+		for row in self.items:
+			if not row.packing:
+				continue
+			g = groups.setdefault((row.packing, row.variety or ""), [0, 0.0, 0.0])
+			g[0] += cint(row.no_of_boxes)
+			g[1] += flt(row.total_weight)
+			g[2] += flt(row.gross_weight)
+		self.set("packing_summary", [])
+		for (packing, variety), (boxes, net, gross) in groups.items():
+			self.append(
+				"packing_summary",
+				{"packing": packing, "variety": variety, "total_boxes": boxes, "net_weight": flt(net, 3), "gross_weight": flt(gross, 3)},
+			)
+
+	@frappe.whitelist()
+	def make_pallet_plan(self, confirmed=0):
+		"""One Items row per pallet (numbered 1, 2, 3 ... across the plan rows); loose packing gets one
+		row with Pallet No LOOSE. Rows made by an earlier run are replaced."""
+		self.check_permission("write")
+		if not self.container_type:
+			frappe.throw(_("Select the Container Type first."))
+		if not self.get("pallet_plan"):
+			frappe.throw(_("Add the packings to the Pallet Plan first."))
+		self.validate_container_type()
+		self.set_pallet_plan_rows()
+
+		old = [r for r in self.items if r.from_pallet_plan]
+		if not cint(confirmed) and any(r.farmer or r.pack_date for r in old):
+			return {"needs_confirm": 1}
+
+		self.set("items", [r for r in self.items if not r.from_pallet_plan])
+		pallet_no = 0
+		for plan in self.pallet_plan:
+			if not plan.packing:
+				continue
+			packing = frappe.db.get_value(
+				"Packing Master",
+				plan.packing,
+				["brand", "packing_type", "net_weight_per_box", "gross_box_weight"],
+				as_dict=True,
+			)
+			item_name = frappe.db.get_value("Item", plan.item_code, "item_name") if plan.item_code else None
+			base = {
+				"packing": plan.packing,
+				"item_code": plan.item_code,
+				"item_name": item_name,
+				"variety": plan.variety,
+				"brand": packing.brand,
+				"packing_type": packing.packing_type,
+				"box_weight": packing.net_weight_per_box,
+				"gross_box_weight": packing.gross_box_weight,
+				"from_pallet_plan": 1,
+			}
+			capacity = get_capacity(plan.packing, self.container_type)
+			if cint(capacity.boxes_per_pallet) == 0:
+				self.append("items", {**base, "pallet_no": "LOOSE", "no_of_boxes": cint(plan.total_boxes)})
+				continue
+			for _i in range(cint(plan.no_of_pallets)):
+				pallet_no += 1
+				self.append("items", {**base, "pallet_no": str(pallet_no), "no_of_boxes": cint(plan.boxes_per_pallet)})
+
+		self.validate_item_boxes()
+		self.calculate_totals()
+		self.set_brand()
+		self.set_pallet_totals()
+		self.set_packing_summary()
+		return {"rows": len(self.items)}
+
 	def calculate_totals(self):
 		total_boxes = total_net = total_gross = 0.0
 		check_farmer = frappe.db.exists("Supplier Group", FARMER_GROUP)
@@ -175,7 +326,7 @@ class ContainerLoadingSheet(Document):
 				return
 			for row in rows:
 				row.loading_sheet = None
-				row.boxes = row.net_weight = row.gross_weight = 0
+				row.boxes = row.net_weight = row.gross_weight = row.pallets = 0
 		else:
 			row = next((r for r in shipment.containers if r.container == self.container), None)
 			if not row:
@@ -184,13 +335,14 @@ class ContainerLoadingSheet(Document):
 			row.boxes = self.total_boxes
 			row.net_weight = self.total_net_weight
 			row.gross_weight = self.total_gross_weight
+			row.pallets = cint(self.total_pallets)
 			row.container_type = row.container_type or self.container_type
 			row.seal_no = row.seal_no or self.seal_no
 			packings = {d.packing for d in self.items if d.packing}
 			if len(packings) == 1 and not row.get("packing"):
 				row.packing = packings.pop()
 				row.brand, row.packing_type, row.box_weight = frappe.db.get_value(
-					"Packing Master", row.packing, ["brand", "packing_type", "box_weight"]
+					"Packing Master", row.packing, ["brand", "packing_type", "net_weight_per_box"]
 				)
 			items = {d.item_code for d in self.items if d.item_code}
 			if len(items) == 1 and not row.item_code:
@@ -207,6 +359,19 @@ class ContainerLoadingSheet(Document):
 			),
 			alert=True,
 		)
+
+
+def get_capacity(packing, container_type):
+	"""The packing's capacity row for the container type, or None."""
+	if not (packing and container_type):
+		return None
+	rows = frappe.get_all(
+		"Packing Container Capacity",
+		filters={"parent": packing, "parenttype": "Packing Master", "container_type": container_type},
+		fields=["boxes_per_pallet", "pallets_per_container", "total_boxes"],
+		limit=1,
+	)
+	return frappe._dict(rows[0]) if rows else None
 
 
 def get_shipment_item_codes(export_shipment):
@@ -259,3 +424,19 @@ def get_shipment_containers(export_shipment):
 		fields=["container", "container_type", "seal_no", "loading_sheet"],
 		order_by="idx",
 	)
+
+
+@frappe.whitelist()
+def get_packing_capacity(packing, container_type):
+	"""Capacity of a packing in a container type, for the Pallet Plan rows on the form."""
+	frappe.has_permission("Packing Master", "read", doc=packing, throw=True)
+	cap = get_capacity(packing, container_type)
+	if not cap:
+		frappe.throw(
+			_("Set container capacity for {0} in Packing {1}").format(frappe.bold(container_type), frappe.bold(packing))
+		)
+	item = frappe.db.get_value("Packing Master", packing, "item")
+	variety = None
+	if item and frappe.get_meta("Item").has_field("variety"):
+		variety = frappe.db.get_value("Item", item, "variety")
+	return {**cap, "item_code": item, "variety": variety}

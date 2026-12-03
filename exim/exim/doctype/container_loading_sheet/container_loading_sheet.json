@@ -3,7 +3,7 @@
  "allow_bulk_edit": 1,
  "allow_rename": 1,
  "autoname": "naming_series:",
- "creation": "2026-12-01 12:05:37.143517",
+ "creation": "2026-12-01 12:40:52.105666",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
@@ -17,6 +17,7 @@
   "cb_1",
   "container",
   "container_type",
+  "brand",
   "seal_no",
   "custom_seal_no",
   "cb_2",
@@ -38,6 +39,16 @@
   "data_logger_no_1",
   "data_logger_no_2",
   "photos_videos",
+  "shipment_section",
+  "port_of_loading",
+  "port_of_discharge",
+  "cb_s1",
+  "shipping_line",
+  "vessel_name",
+  "incoterm",
+  "cb_s2",
+  "etd",
+  "eta",
   "items_section",
   "items",
   "totals_section",
@@ -46,6 +57,16 @@
   "total_net_weight",
   "cb_4",
   "total_gross_weight",
+  "pallet_plan_section",
+  "pallet_plan",
+  "pallet_totals_section",
+  "total_pallets",
+  "cb_p1",
+  "max_pallets",
+  "cb_p2",
+  "capacity_used",
+  "packing_summary_section",
+  "packing_summary",
   "fumigation_section",
   "container_fumigation",
   "cb_8",
@@ -127,9 +148,10 @@
   },
   {
    "fieldname": "container_type",
-   "fieldtype": "Select",
+   "fieldtype": "Link",
    "label": "Container Type",
-   "options": "\n20' Reefer\n40' Reefer\n40' HC Reefer\n20' GP\n40' GP\n40' HC"
+   "options": "Container Type",
+   "reqd": 1
   },
   {
    "fieldname": "seal_no",
@@ -181,7 +203,7 @@
    "label": "Lot No."
   },
   {
-   "description": "Set point, e.g. +0.5 °C",
+   "description": "Set point, e.g. +0.5 \u00b0C",
    "fieldname": "temperature",
    "fieldtype": "Data",
    "label": "Temperature"
@@ -289,6 +311,7 @@
    "label": "Fumigation & Photos"
   },
   {
+   "default": "0",
    "fieldname": "container_fumigation",
    "fieldtype": "Check",
    "label": "Container Fumigation"
@@ -298,6 +321,7 @@
    "fieldtype": "Column Break"
   },
   {
+   "default": "0",
    "fieldname": "pallets_fumigation",
    "fieldtype": "Check",
    "label": "Pallets Fumigation"
@@ -307,6 +331,7 @@
    "fieldtype": "Column Break"
   },
   {
+   "default": "0",
    "fieldname": "pallet_stamp_photos",
    "fieldtype": "Check",
    "label": "Pallets Stamps Photos"
@@ -358,13 +383,141 @@
    "options": "Container Loading Sheet",
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "brand",
+   "fieldtype": "Link",
+   "label": "Brand",
+   "options": "Brand",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "shipment_section",
+   "fieldtype": "Section Break",
+   "label": "Shipment Details"
+  },
+  {
+   "fetch_from": "export_shipment.port_of_loading",
+   "fieldname": "port_of_loading",
+   "fieldtype": "Link",
+   "label": "Port of Loading",
+   "options": "Port Details",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "export_shipment.port_of_discharge",
+   "fieldname": "port_of_discharge",
+   "fieldtype": "Link",
+   "label": "Port of Discharge",
+   "options": "Port Details",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_s1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "export_shipment.shipping_line",
+   "fieldname": "shipping_line",
+   "fieldtype": "Link",
+   "label": "Shipping Line",
+   "options": "Supplier",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "export_shipment.vessel_name",
+   "fieldname": "vessel_name",
+   "fieldtype": "Data",
+   "label": "Vessel Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "export_shipment.incoterm",
+   "fieldname": "incoterm",
+   "fieldtype": "Link",
+   "label": "Incoterm",
+   "options": "Incoterm",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_s2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "export_shipment.etd",
+   "fieldname": "etd",
+   "fieldtype": "Date",
+   "label": "ETD",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "export_shipment.eta",
+   "fieldname": "eta",
+   "fieldtype": "Date",
+   "label": "ETA",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pallet_plan_section",
+   "fieldtype": "Section Break",
+   "label": "Pallet Plan"
+  },
+  {
+   "fieldname": "pallet_plan",
+   "fieldtype": "Table",
+   "label": "Pallet Plan",
+   "options": "Container Pallet Plan"
+  },
+  {
+   "fieldname": "pallet_totals_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "total_pallets",
+   "fieldtype": "Int",
+   "label": "Total Pallets",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_p1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "From the packing's container capacity",
+   "fieldname": "max_pallets",
+   "fieldtype": "Int",
+   "label": "Max Pallets",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_p2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "capacity_used",
+   "fieldtype": "Percent",
+   "label": "Capacity Used (%)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "packing_summary_section",
+   "fieldtype": "Section Break",
+   "label": "Packing Summary"
+  },
+  {
+   "fieldname": "packing_summary",
+   "fieldtype": "Table",
+   "label": "Packing Summary",
+   "options": "Container Packing Summary",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-01 15:00:00.000000",
+ "modified": "2026-12-03 12:56:35.615367",
  "modified_by": "Administrator",
  "module": "Exim",
  "name": "Container Loading Sheet",
