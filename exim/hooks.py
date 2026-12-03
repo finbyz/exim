@@ -157,6 +157,8 @@ fixtures = [
     {"dt": "Item", "filters": [["item_code", "in", ["Custom Duty"]]]},
     # default points loaded on new Container Loading Sheets
     {"dt": "Loading Checklist Template", "filters": [["name", "in", ["Standard Loading Checklist"]]]},
+    # container types picked on Packing Master, Container Loading Sheet and Export Shipment
+    {"dt": "Container Type"},
 ]
 override_whitelisted_methods = {
     "erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice": "exim.exim.utils.purchase_invoice.make_purchase_invoice",
@@ -191,7 +193,13 @@ doc_events = {
         ],
     },
     "Delivery Note": {
-        "validate": "exim.exim.doctype.export_shipment.export_shipment.validate_linked_shipment",
+        "validate": [
+            "exim.exim.doctype.export_shipment.export_shipment.validate_linked_shipment",
+            "exim.exim.doctype.export_shipment.export_shipment.apply_shipment_weights",
+        ],
+        # cost of goods on the shipment
+        "on_submit": "exim.exim.doctype.export_shipment.export_shipment.update_shipment_from_delivery_note",
+        "on_cancel": "exim.exim.doctype.export_shipment.export_shipment.update_shipment_from_delivery_note",
     },
     "Purchase Invoice": {
         "validate": "exim.exim.utils.purchase_invoice.validate_purchase_invoice",

@@ -6,7 +6,7 @@ frappe.ui.form.on("Export Shipment", {
 		const supplier_group = (group) => () => ({ filters: { supplier_group: group } });
 		frm.set_query("shipping_line", supplier_group("Shipping Line"));
 		frm.set_query("cha", supplier_group("CHA"));
-		frm.set_query("transporter", () => ({ filters: { disabled: 0 } }));
+		frm.set_query("transporter", supplier_group("Transporter"));
 
 		frm.set_query("sales_order", () => ({
 			filters: {
@@ -155,10 +155,10 @@ function add_final_costing_buttons(frm) {
 function set_packing_weights(cdt, cdn) {
 	const row = locals[cdt][cdn];
 	if (!row.packing || row.loading_sheet) return;
-	frappe.db.get_value("Packing Master", row.packing, ["box_weight", "gross_box_weight"]).then((r) => {
+	frappe.db.get_value("Packing Master", row.packing, ["net_weight_per_box", "gross_box_weight"]).then((r) => {
 		const p = r.message || {};
 		const boxes = flt(row.boxes);
-		if (flt(p.box_weight)) frappe.model.set_value(cdt, cdn, "net_weight", flt(boxes * flt(p.box_weight), 3));
+		if (flt(p.net_weight_per_box)) frappe.model.set_value(cdt, cdn, "net_weight", flt(boxes * flt(p.net_weight_per_box), 3));
 		if (flt(p.gross_box_weight)) frappe.model.set_value(cdt, cdn, "gross_weight", flt(boxes * flt(p.gross_box_weight), 3));
 	});
 }

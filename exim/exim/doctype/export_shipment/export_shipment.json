@@ -74,6 +74,7 @@
   "differ",
   "sec_final_costing",
   "total_sales_value",
+  "cost_of_goods",
   "col_final_costing",
   "net_value_after_charges",
   "tab_documents",
@@ -586,10 +587,12 @@
    "label": "EBRC Date"
   },
   {
+   "description": "Total of the shipment's submitted invoices",
    "fieldname": "duty_drawback_amount",
    "fieldtype": "Currency",
    "label": "Duty Drawback Amount",
-   "options": "Company:company:default_currency"
+   "options": "Company:company:default_currency",
+   "read_only": 1
   },
   {
    "description": "Invoice, packing list, bill of lading, certificate of origin, EBRC / duty drawback. The list comes from the Document Template.",
@@ -608,11 +611,19 @@
    "fieldtype": "Table",
    "label": "Required Documents",
    "options": "Required Document"
+  },
+  {
+   "description": "Stock value of the shipment's delivery notes and stock-updating invoices",
+   "fieldname": "cost_of_goods",
+   "fieldtype": "Currency",
+   "label": "Cost of Goods",
+   "options": "Company:company:default_currency",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 12:00:00.000000",
+ "modified": "2026-12-03 13:21:42.271140",
  "modified_by": "Administrator",
  "module": "Exim",
  "name": "Export Shipment",

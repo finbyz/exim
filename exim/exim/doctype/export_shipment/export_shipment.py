@@ -33,8 +33,11 @@ class ExportShipment(Document):
 		self.set_status()
 		self.validate_sales_invoices()
 		self.validate_container_items()
+		self.validate_container_reuse()
 		self.set_packing_weights()
 		self.set_container_summary()
+		self.set_item_weights()
+		self.validate_shipping_documents()
 		self.calculate_item_totals()
 		self.calculate_charge_totals()
 		self.calculate_final_costing()
@@ -369,16 +372,16 @@ class ExportShipment(Document):
 			for p in frappe.get_all(
 				"Packing Master",
 				filters={"name": ("in", list({r.packing for r in rows}))},
-				fields=["name", "brand", "packing_type", "box_weight", "gross_box_weight"],
+				fields=["name", "brand", "packing_type", "net_weight_per_box", "gross_box_weight"],
 			)
 		}
 		for row in rows:
 			p = packings.get(row.packing)
 			if not p:
 				continue
-			row.brand, row.packing_type, row.box_weight = p.brand, p.packing_type, p.box_weight
-			if flt(p.box_weight):
-				row.net_weight = flt(flt(row.boxes) * flt(p.box_weight), 3)
+			row.brand, row.packing_type, row.box_weight = p.brand, p.packing_type, p.net_weight_per_box
+			if flt(p.net_weight_per_box):
+				row.net_weight = flt(flt(row.boxes) * flt(p.net_weight_per_box), 3)
 			if flt(p.gross_box_weight):
 				row.gross_weight = flt(flt(row.boxes) * flt(p.gross_box_weight), 3)
 
@@ -389,6 +392,99 @@ class ExportShipment(Document):
 		self.total_boxes = sum(flt(row.boxes) for row in self.get("containers") or [])
 		self.total_net_weight = sum(flt(row.net_weight) for row in self.get("containers") or [])
 		self.total_gross_weight = sum(flt(row.gross_weight) for row in self.get("containers") or [])
+
+	def validate_container_reuse(self):
+		"""A container can be on one live shipment only; it can go on another once the first is delivered."""
+		containers = {row.container for row in self.get("containers") or [] if row.container}
+		if not containers:
+			return
+		rows = frappe.get_all(
+			"Export Shipment Container",
+			filters={"container": ("in", list(containers)), "parenttype": "Export Shipment", "parent": ("!=", self.name or "")},
+			fields=["container", "parent"],
+		)
+		if not rows:
+			return
+		status = dict(
+			frappe.get_all(
+				"Export Shipment",
+				filters={"name": ("in", list({r.parent for r in rows}))},
+				fields=["name", "status"],
+				as_list=True,
+			)
+		)
+		errors = [
+			_("Container {0} is already on Export Shipment {1} ({2}).").format(
+				frappe.bold(r.container), frappe.bold(r.parent), status.get(r.parent)
+			)
+			for r in rows
+			if status.get(r.parent) not in ("Delivered", "Final Costing")
+		]
+		if errors:
+			frappe.throw("<br>".join(dict.fromkeys(errors)), title=_("Container already in use"))
+
+	def validate_shipping_documents(self):
+		"""Moving to Shipped (or later) needs the shipping bill, Bill of Lading, vessel and a submitted invoice.
+		Shipments already past Shipped when this was added are left alone."""
+		if self.status not in ("Shipped", "Arrived", "Delivered", "Final Costing"):
+			return
+		before = self.get_doc_before_save()
+		if before and before.status in ("Shipped", "Arrived", "Delivered", "Final Costing"):
+			return
+		missing = [
+			_(self.meta.get_label(field))
+			for field in ("shipping_bill_no", "bl_no", "vessel_name")
+			if not self.get(field)
+		]
+		if not self.has_submitted_invoice():
+			missing.append(_("a submitted Sales Invoice"))
+		if missing:
+			frappe.throw(
+				_("Before the shipment is marked {0}, add: {1}.").format(_(self.status), ", ".join(missing)),
+				title=_("Shipping documents missing"),
+			)
+
+	def get_invoices(self, submitted_only=True):
+		"""Sales Invoices of this shipment: through the container rows and through the invoice's own link."""
+		invoices = {row.sales_invoice for row in self.get("containers") or [] if row.sales_invoice}
+		if self.name and not self.name.startswith("new-") and frappe.get_meta("Sales Invoice").has_field("export_shipment"):
+			invoices |= set(frappe.get_all("Sales Invoice", filters={"export_shipment": self.name, "docstatus": 1}, pluck="name"))
+		if not invoices:
+			return []
+		filters = {"name": ("in", list(invoices))}
+		filters["docstatus"] = 1 if submitted_only else ("<", 2)
+		return frappe.get_all("Sales Invoice", filters=filters, pluck="name")
+
+	def has_submitted_invoice(self):
+		return bool(self.get_invoices())
+
+	def set_item_weights(self):
+		"""Boxes, Net and Gross weight of each Items row from the container rows of the same item
+		(shared by qty when an item has several rows). Skipped for items the containers do not cover."""
+		items = self.get("items") or []
+		if not items:
+			return
+		codes = {r.item_code for r in items if r.item_code}
+		totals = defaultdict(lambda: [0.0, 0.0, 0.0])
+		for c in self.get("containers") or []:
+			code = c.item_code or (next(iter(codes)) if len(codes) == 1 else None)
+			if not code:
+				continue
+			totals[code][0] += flt(c.boxes)
+			totals[code][1] += flt(c.net_weight)
+			totals[code][2] += flt(c.gross_weight)
+
+		rows_by_code = defaultdict(list)
+		for r in items:
+			rows_by_code[r.item_code].append(r)
+		for code, rows in rows_by_code.items():
+			boxes, net, gross = totals.get(code, (0, 0, 0))
+			if not (boxes or net or gross):
+				continue
+			qty = sum(flt(r.qty) for r in rows)
+			for r in rows:
+				share = flt(r.qty) / qty if qty else 1.0 / len(rows)
+				r.boxes, r.net_weight, r.gross_weight = flt(boxes * share, 3), flt(net * share, 3), flt(gross * share, 3)
 
 	def validate_container_items(self):
 		"""When the Items table has rows, container rows may only use those items."""
@@ -440,29 +536,45 @@ class ExportShipment(Document):
 		self.differ = differ  # only rows with an actual amount
 
 	def calculate_final_costing(self):
-		invoices = {row.sales_invoice for row in self.get("containers") or [] if row.sales_invoice}
-		if self.name and not self.name.startswith("new-"):
-			# invoices made from the shipment carry its link, with or without a container row
-			invoices |= set(
-				frappe.get_all(
-					"Sales Invoice", filters={"export_shipment": self.name, "docstatus": 1}, pluck="name"
-				)
-				if frappe.get_meta("Sales Invoice").has_field("export_shipment")
-				else []
-			)
-		invoices = list(invoices)
-		sales_value = 0.0
+		"""Sales value, drawback and cost of goods from the shipment's submitted invoices and delivery notes;
+		Net Value After Charges = sales - cost of goods - charges."""
+		invoices = self.get_invoices()
+		sales_value = drawback = 0.0
 		if invoices:
-			sales_value = flt(
-				frappe.get_all(
-					"Sales Invoice",
-					filters={"name": ("in", invoices), "docstatus": 1},
-					fields=[{"SUM": "base_net_total", "as": "total"}],
-				)[0].total
-			)
+			row = frappe.get_all(
+				"Sales Invoice",
+				filters={"name": ("in", invoices)},
+				fields=[{"SUM": "base_net_total", "as": "total"}, {"SUM": "total_duty_drawback", "as": "drawback"}],
+			)[0]
+			sales_value, drawback = flt(row.total), flt(row.drawback)
+			self.duty_drawback_amount = drawback
 		charges = sum(flt(row.actual_amount) or flt(row.amount) for row in self.get("charges") or [])
+		cogs = self.get_cost_of_goods()
 		self.total_sales_value = sales_value
-		self.net_value_after_charges = sales_value - charges
+		self.cost_of_goods = cogs
+		self.net_value_after_charges = sales_value - cogs - charges
+
+	def get_cost_of_goods(self):
+		"""Stock value that left for this shipment: delivery notes, and invoices that update stock."""
+		if not self.name or self.name.startswith("new-"):
+			return 0.0
+		total = 0.0
+		for doctype in ("Delivery Note", "Sales Invoice"):
+			if not frappe.get_meta(doctype).has_field("export_shipment"):
+				continue
+			parent = frappe.qb.DocType(doctype)
+			child = frappe.qb.DocType(f"{doctype} Item")
+			query = (
+				frappe.qb.from_(child)
+				.join(parent)
+				.on(parent.name == child.parent)
+				.select(frappe.query_builder.functions.Sum(child.incoming_rate * child.stock_qty))
+				.where((parent.export_shipment == self.name) & (parent.docstatus == 1) & (parent.is_return == 0))
+			)
+			if doctype == "Sales Invoice":
+				query = query.where(parent.update_stock == 1)
+			total += flt(query.run()[0][0])
+		return flt(total, 2)
 
 
 @frappe.whitelist()
@@ -548,6 +660,14 @@ def make_export_shipment(source_name, target_doc=None, args=None):
 		target.vessel_name = target.vessel_name or source.get("vessel_no")
 		target.set_notify_party_address()
 		target.calculate_item_totals()
+
+	order_lines = frappe.get_all("Sales Order Item", filters={"parent": source_name, "parenttype": "Sales Order"}, fields=["name", "qty"])
+	if not any(pending_qty(d) > 0.0001 and select_item(d) for d in order_lines):
+		frappe.throw(
+			_("Sales Order {0} is already fully shipped. Open its Export Shipments from Connections.").format(
+				frappe.bold(source_name)
+			)
+		)
 
 	return get_mapped_doc(
 		"Sales Order",
@@ -652,9 +772,94 @@ def make_from_shipment(source_name, target_doctype):
 		if shipment.get(source_field) and meta.has_field(target_field):
 			target.set(target_field, shipment.get(source_field))
 
+	set_shipping_terms(target, shipment)
 	target.run_method("set_missing_values")
 	target.run_method("calculate_taxes_and_totals")
+	apply_shipment_weights(target)
 	return target
+
+
+INCOTERM_SHIPPING_TERMS = {"EXW": "Ex-Works"}
+
+
+def set_shipping_terms(target, shipment):
+	"""Shipping Terms follow the shipment's incoterm (not the Ex-Works default), and Pre Carriage By is
+	not left on the first list option: by road when the shipment has a transporter, else empty."""
+	meta = frappe.get_meta(target.doctype)
+	if shipment.incoterm and meta.has_field("shipping_terms"):
+		term = INCOTERM_SHIPPING_TERMS.get(shipment.incoterm, shipment.incoterm)
+		options = (meta.get_field("shipping_terms").options or "").split("\n")
+		if term in options:
+			target.shipping_terms = term
+	if meta.has_field("pre_carriage_by"):
+		options = (meta.get_field("pre_carriage_by").options or "").split("\n")
+		target.pre_carriage_by = "BY ROAD" if shipment.transporter and "BY ROAD" in options else ""
+
+
+def apply_shipment_weights(doc, method=None):
+	"""Sales Invoice / Delivery Note of an Export Shipment: gross weight and the container table come from
+	the shipment's containers (shared by qty when the document covers part of the shipment), not from the
+	item master. The container table is filled only while it is empty, so it can be edited."""
+	if not doc.get("export_shipment") or doc.get("is_return"):
+		return
+	shipment = frappe.db.get_value("Export Shipment", doc.export_shipment, ["name", "shipping_bill_no"], as_dict=True)
+	if not shipment:
+		return
+	ship_rows = {
+		r.sales_order_item: r
+		for r in frappe.get_all(
+			"Export Shipment Item",
+			filters={"parent": doc.export_shipment, "parenttype": "Export Shipment"},
+			fields=["sales_order_item", "qty", "gross_weight"],
+		)
+		if r.sales_order_item
+	}
+	if not ship_rows:
+		return
+
+	applied = False
+	doc_qty = shipment_qty = 0.0
+	for row in doc.get("items") or []:
+		s = ship_rows.get(row.get("so_detail"))
+		if not s or not flt(s.qty):
+			continue
+		doc_qty += flt(row.qty)
+		if flt(s.gross_weight):
+			row.gross_wt = flt(flt(s.gross_weight) * flt(row.qty) / flt(s.qty), 3)
+			applied = True
+	shipment_qty = sum(flt(r.qty) for r in ship_rows.values() if r.qty)
+	if applied:
+		total = sum(flt(r.get("gross_wt")) for r in doc.get("items") or [])
+		for field in ("total_gr_wt", "total_gross_wt"):
+			if doc.meta.has_field(field):
+				doc.set(field, total)
+
+	if not doc.meta.has_field("container_detail") or doc.get("container_detail") or not shipment_qty:
+		return
+	factor = min(1.0, doc_qty / shipment_qty)
+	containers = frappe.get_all(
+		"Export Shipment Container",
+		filters={"parent": doc.export_shipment, "parenttype": "Export Shipment"},
+		fields=["container", "container_type", "seal_no", "boxes", "net_weight", "gross_weight"],
+		order_by="idx",
+	)
+	sizes = dict(frappe.get_all("Container Type", fields=["name", "size"], as_list=True))
+	for c in containers:
+		size = sizes.get(c.container_type)
+		doc.append(
+			"container_detail",
+			{
+				"container_no": c.container,
+				"size": f"{size}'" if size else None,
+				"shipping_line_seal_no": c.seal_no,
+				"shipping_bill": shipment.shipping_bill_no,
+				"nt_wt_kgs": flt(c.net_weight * factor, 3),
+				"gr_wt_kgs": flt(c.gross_weight * factor, 3),
+				"no_of_packages": int(flt(c.boxes * factor)),
+			},
+		)
+	if doc.meta.has_field("number_of_containers") and containers:
+		doc.number_of_containers = len(containers)
 
 
 def get_qty_against_shipment(shipment, doctype, exclude=None):
@@ -782,12 +987,24 @@ def update_shipment_from_invoice(doc, method=None):
 	else:
 		query.set(container.sales_invoice, None).where(container.sales_invoice == doc.name).run()
 
-	shipment = frappe.get_doc("Export Shipment", doc.export_shipment)
+	update_shipment_costing(doc.export_shipment)
+
+
+def update_shipment_costing(export_shipment):
+	"""Recalculate sales value, drawback, cost of goods and net value after an invoice or delivery note changes."""
+	shipment = frappe.get_doc("Export Shipment", export_shipment)
 	shipment.calculate_final_costing()
 	shipment.db_set(
 		{
 			"total_sales_value": shipment.total_sales_value,
+			"cost_of_goods": shipment.cost_of_goods,
+			"duty_drawback_amount": shipment.duty_drawback_amount,
 			"net_value_after_charges": shipment.net_value_after_charges,
 		},
 		update_modified=False,
 	)
+
+
+def update_shipment_from_delivery_note(doc, method=None):
+	if doc.get("export_shipment") and frappe.db.exists("Export Shipment", doc.export_shipment):
+		update_shipment_costing(doc.export_shipment)
