@@ -20,13 +20,16 @@ class DutyDrawBackClaim(Document):
 		total = 0.0
 		total1=0.0
 		for row in self.rodtep_details:
-			total = total + row.debit_amount
-			total1=total1+row.received_amount
+			# received amount left blank means the full debit amount was received
+			if row.received_amount is None or row.received_amount == "":
+				row.received_amount = flt(row.debit_amount)
+			total = total + flt(row.debit_amount)
+			total1 = total1 + flt(row.received_amount)
 		self.total_debit_amount = total
 		self.script_amount=total1
 		self.round_off_amount=flt(total)-flt(total1)
 		if self.round_off_amount >= round(flt(20,2)):
-			frappe.throw("round of ammount should be less than 20")
+			frappe.throw(_("Round off amount should be less than 20. Check the Received Amount in the rows."))
 
 		dimensions = get_accounting_dimensions()
 
