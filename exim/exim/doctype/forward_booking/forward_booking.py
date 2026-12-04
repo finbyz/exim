@@ -19,8 +19,7 @@ class ForwardBooking(Document):
 
 	def validate(self):
 		self.calculate_forward_limit()
-		self.calculate_cancellation()
-		self.set_status()
+		self.update_totals()
 		# self.calculate_days_of_premium()
 		if self.docstatus != 0:
 			self.db_update()
@@ -160,8 +159,7 @@ class ForwardBooking(Document):
 				to_remove.append(d)
 
 		[self.remove(d) for d in to_remove]
-		self.calculate_cancellation()
-		self.set_status()
+		self.update_totals()
 		self.db_update()
 		self.submit()
 
@@ -211,14 +209,17 @@ class ForwardBooking(Document):
 			frappe.msgprint(_("Journal Entry - <a href='{url}'>{doc}</a> has been created.".format(url=url, doc=frappe.bold(jv.name))))
 
 	def on_update_after_submit(self):
+		self.db_set(self.get_totals(), update_modified=False)
+
+	def update_totals(self):
+		"""Set utilization, cancellation, outstanding and status on the document."""
+		self.update(self.get_totals())
+
+	def get_totals(self):
 		total_utilization = self.calculate_total_utilization()
 		cancellation_data = self.calculate_cancellation()
-		status_data = self.set_status(
-			total_utilization,
-			cancellation_data["total_cancelled"]
-		)
-
-		self.db_set({
+		status_data = self.set_status(total_utilization, cancellation_data["total_cancelled"])
+		return {
 			"total_utilization": total_utilization,
 			"total_cancelled": cancellation_data["total_cancelled"],
 			"can_avg_rate": cancellation_data["can_avg_rate"],
@@ -226,7 +227,7 @@ class ForwardBooking(Document):
 			"diff_amount": cancellation_data["diff_amount"],
 			"amount_outstanding": status_data["amount_outstanding"],
 			"status": status_data["status"],
-		}, update_modified=False)
+		}
 
 	def calculate_total_utilization(self):
 		return sum([flt(row.paid_amount) for row in self.get('payment_entries')])
