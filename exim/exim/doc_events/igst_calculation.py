@@ -5,23 +5,39 @@ def cal_igst(self, method):
 	if self.gst_category == "Overseas" or self.gst_category == "SEZ":
 		igst_acc = frappe.db.get_value('GST Account', {'parent': 'GST Settings', 'company': self.company, 'account_type': "Output"}, ['igst_account'])
 		if igst_acc:
+			zero_igst(self)
 			if not self.taxes:
-				zero_igst(self)
 				return
 
-			# v16: item wise tax details live in the parent's `item_wise_tax_details`
-			# child table (item_row, tax_row, rate, amount), not on the tax row.
 			igst_rows = {tax.name for tax in self.taxes if tax.account_head == igst_acc}
-			zero_igst(self)
 			if not igst_rows:
 				return
 
-			for detail in self.get("item_wise_tax_details") or []:
-				if detail.tax_row in igst_rows:
-					update_sales_invoice_item(self, detail.item_row, detail.rate, detail.amount)
+			for item_row, tax_row, rate, amount in get_item_wise_tax_details(self):
+				if tax_row in igst_rows:
+					update_sales_invoice_item(self, item_row, rate, amount)
+
+
+def get_item_wise_tax_details(self):
+	"""Yield (item row name, tax row name, rate, amount in company currency) per item and tax.
+
+	ERPNext v16 keeps the breakup in the `item_wise_tax_details` child table, but that table is
+	only rebuilt in on_update. During validate, after taxes are calculated, the current breakup
+	is in `_item_wise_tax_details`, which holds the item and tax rows themselves.
+	"""
+	pending = self.get("_item_wise_tax_details")
+	if pending is not None:
+		for row in pending:
+			yield row.item.name, row.tax.name, row.rate, row.amount
+		return
+
+	# taxes were not recalculated in this save: use the saved breakup
+	for row in self.get("item_wise_tax_details") or []:
+		yield row.item_row, row.tax_row, row.rate, row.amount
+
 
 def update_sales_invoice_item(self, item_row, igst_rate, igst_amount):
-	# Find the Sales Invoice Item by its row name
+	# Find the item by its row name (an item code can be on more than one row)
 	for item in self.items:
 		if item.name == item_row:
 			item.igst_rate = igst_rate
