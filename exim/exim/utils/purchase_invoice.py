@@ -163,9 +163,15 @@ def is_commercial_purchase_invoice(doc):
 	Returns True if this Purchase Invoice is for commercial goods,
 	rather than only freight/service expenses.
 	"""
-	for item in doc.get("items", []):
-		if item.item_code and not is_service_item(item.item_code, item):
+	rows = [item for item in doc.get("items", []) if item.item_code]
+	for item in rows:
+		if not is_service_item(item.item_code, item):
 			return True
+
+	# A bill with only service items (CHA, transport, shipping line...) is never the goods invoice,
+	# even though it carries an authority: its amounts go to the shipment charges instead.
+	if rows:
+		return False
 
 	if doc.get("authority") or doc.get("unauthorized_purchase_invoice"):
 		return True
@@ -269,6 +275,22 @@ def sync_commercial_pi_to_shipment(doc, shipment_name=None):
 		frappe.db.set_value("Import Shipment", target_shipment, update_values)
 
 
+def get_commercial_pi_for_shipment(shipment_name, exclude=None):
+	"""Latest non-cancelled goods Purchase Invoice linked to the shipment (service-only bills skipped)."""
+	filters = {"import_shipment": shipment_name, "docstatus": ["!=", 2]}
+	if exclude:
+		filters["name"] = ["!=", exclude]
+	for pi in frappe.get_all(
+		"Purchase Invoice",
+		filters=filters,
+		fields=["name", "grand_total", "base_grand_total", "conversion_rate", "bill_no", "bill_date", "currency", "authority", "unauthorized_purchase_invoice"],
+		order_by="docstatus desc, creation desc",
+	):
+		if is_commercial_purchase_invoice(frappe.get_doc("Purchase Invoice", pi.name)):
+			return pi
+	return None
+
+
 def revert_commercial_pi_from_shipment(doc, shipment_name):
 	"""
 	Revert commercial values on Import Shipment if this Purchase Invoice was unlinked or cancelled.
@@ -289,13 +311,7 @@ def revert_commercial_pi_from_shipment(doc, shipment_name):
 	if not is_linked:
 		return
 
-	other_pi = frappe.db.get_value(
-		"Purchase Invoice",
-		{"import_shipment": shipment_name, "name": ["!=", doc.name], "docstatus": ["!=", 2]},
-		["name", "grand_total", "base_grand_total", "conversion_rate", "bill_no", "bill_date", "currency", "authority", "unauthorized_purchase_invoice"],
-		as_dict=True,
-		order_by="docstatus desc, creation desc",
-	)
+	other_pi = get_commercial_pi_for_shipment(shipment_name, exclude=doc.name)
 
 	update_values = {}
 	if other_pi:
