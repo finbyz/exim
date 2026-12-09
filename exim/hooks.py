@@ -160,6 +160,13 @@ fixtures = [
     # container types picked on Packing Master, Container Loading Sheet and Export Shipment
     {"dt": "Container Type"},
 ]
+# Connections tab: Import Shipment on Purchase Order, Purchase Receipt and Purchase Invoice
+override_doctype_dashboards = {
+    "Purchase Order": "exim.exim.doc_events.import_shipment_links.add_import_shipment_connection",
+    "Purchase Receipt": "exim.exim.doc_events.import_shipment_links.add_import_shipment_connection",
+    "Purchase Invoice": "exim.exim.doc_events.import_shipment_links.add_import_shipment_connection",
+}
+
 override_whitelisted_methods = {
     "erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice": "exim.exim.utils.purchase_invoice.make_purchase_invoice",
     # Container No in the Serial / Batch selector (CSV upload and dialog table)
@@ -201,8 +208,17 @@ doc_events = {
         "on_submit": "exim.exim.doctype.export_shipment.export_shipment.update_shipment_from_delivery_note",
         "on_cancel": "exim.exim.doctype.export_shipment.export_shipment.update_shipment_from_delivery_note",
     },
+    "Purchase Receipt": {
+        "validate": "exim.exim.doc_events.import_shipment_links.set_import_shipment_on_receipt",
+    },
+    "Quality Inspection": {
+        "validate": "exim.exim.doc_events.import_shipment_links.set_container_on_quality_inspection",
+    },
     "Purchase Invoice": {
-        "validate": "exim.exim.utils.purchase_invoice.validate_purchase_invoice",
+        "validate": [
+            "exim.exim.utils.purchase_invoice.validate_purchase_invoice",
+            "exim.exim.doc_events.import_shipment_links.set_container_no",
+        ],
         "on_update": "exim.exim.utils.purchase_invoice.update_import_shipment_on_update",
         "on_update_after_submit": "exim.exim.utils.purchase_invoice.update_import_shipment_on_update",
         "on_submit": [

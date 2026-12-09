@@ -258,6 +258,10 @@ class ImportShipment(Document):
 				if wpu > 0:
 					item.net_weight = flt(item.qty) * wpu
 
+			# No Kg factor on the Item: Gross Wt follows Net Wt unless it was entered
+			if not flt(item.gross_weight) and flt(item.net_weight):
+				item.gross_weight = item.net_weight
+
 			item.amount = flt(item.qty) * flt(item.rate)
 			item.base_rate = flt(item.rate) * rate_multiplier
 			item.base_amount = flt(item.amount) * rate_multiplier
@@ -353,12 +357,11 @@ class ImportShipment(Document):
 	def sync_commercial_details_from_pi(self):
 		pi_name = self.authorized_purchase_invoice or self.purchase_invoice
 		if not pi_name and self.name and not self.name.startswith("new-"):
-			pi_name = frappe.db.get_value(
-				"Purchase Invoice",
-				{"import_shipment": self.name, "docstatus": ["!=", 2]},
-				"name",
-				order_by="docstatus desc, creation desc",
-			)
+			from exim.exim.utils.purchase_invoice import get_commercial_pi_for_shipment
+
+			# goods invoice only: CHA / transport bills (service items) are charges, not the commercial invoice
+			pi = get_commercial_pi_for_shipment(self.name)
+			pi_name = pi.name if pi else None
 			if pi_name:
 				is_auth = frappe.db.get_value("Purchase Invoice", pi_name, "authority")
 				if is_auth and str(is_auth).strip().lower() == "authorized":
@@ -613,8 +616,16 @@ def set_boxes_and_net_weight(item):
 
 	stock_units = flt(item.qty) / uom_factor  # in stock UOM (Box)
 	box_factor = factors.get(data.get("stock_uom")) if (data.get("stock_uom") or "").lower() in BOX_UOMS else _factor_for(factors, BOX_UOMS)
+	old_net, old_gross = flt(item.net_weight), flt(item.gross_weight)
 	item.boxes = stock_units * (box_factor or 1)
 	item.net_weight = stock_units * kg_factor
+
+	# Gross Wt (kg) = Boxes x kg per box. A Gross Wt typed by hand (different from the Net Wt, for
+	# example with packing weight) is kept, and only scaled when the quantity changes.
+	if old_gross and abs(old_gross - old_net) > 0.001:
+		item.gross_weight = old_gross * item.net_weight / old_net if old_net else old_gross
+	else:
+		item.gross_weight = flt(item.boxes) * (item.net_weight / flt(item.boxes)) if flt(item.boxes) else item.net_weight
 	return True
 
 

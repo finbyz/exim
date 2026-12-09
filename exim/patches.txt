@@ -5,3 +5,4 @@ exim.patches.copy_packing_box_weight
 [post_model_sync]
 exim.patches.create_custom_fields
 exim.patches.create_transporter_supplier_group
+exim.patches.add_import_shipment_links

@@ -460,9 +460,17 @@ async function set_boxes_and_net_weight(frm, cdt, cdn) {
 		? flt(factors[data.stock_uom])
 		: factor_for(factors, box_uoms);
 
+	// Gross Wt (kg) = Boxes x kg per box. A Gross Wt typed by hand (different from the Net Wt, for
+	// example with packing weight) is kept, and only scaled when the quantity changes.
+	const old_net = flt(row.net_weight);
+	const old_gross = flt(row.gross_weight);
+	const new_net = stock_units * kg_factor;
+	const typed_by_hand = old_gross && Math.abs(old_gross - old_net) > 0.001;
+
 	await frappe.model.set_value(cdt, cdn, {
 		boxes: stock_units * (box_factor || 1),
-		net_weight: stock_units * kg_factor,
+		net_weight: new_net,
+		gross_weight: typed_by_hand ? (old_net ? (old_gross * new_net) / old_net : old_gross) : new_net,
 	});
 	return true;
 }
@@ -614,6 +622,11 @@ frappe.ui.form.on("Import Shipment Item", {
 	},
 
 	net_weight(frm, cdt, cdn) {
+		const row = locals[cdt][cdn];
+		// No Kg factor on the Item: Gross Wt follows Net Wt unless it was entered
+		if (row && !flt(row.gross_weight) && flt(row.net_weight)) {
+			frappe.model.set_value(cdt, cdn, "gross_weight", flt(row.net_weight));
+		}
 		frm.trigger("calculate_item_totals");
 		update_passing_rate_per_kg(frm, cdt, cdn);
 	},
