@@ -3,6 +3,8 @@ import frappe
 
 def execute():
 	"""Packing Master loses box_weight; net_weight_per_box is the one weight now (mandatory)."""
+	if not frappe.db.table_exists("Packing Master"):
+		return
 	if not frappe.db.has_column("Packing Master", "box_weight"):
 		return
 	frappe.db.sql(
