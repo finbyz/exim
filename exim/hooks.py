@@ -193,3 +193,12 @@ doc_events = {
         "validate": "exim.exim.doc_events.igst_calculation.cal_igst"
     },
 }
+
+add_to_apps_screen = [
+	{
+		"name": "exim",
+		"logo": "/assets/exim/images/exim-logo.png",
+		"title": "Logistics",
+        	"route": "/app/logistics",
+        }
+]
