@@ -278,7 +278,7 @@ def custom_download_pdf(
 
 	from frappe.utils.print_format import download_pdf as standard_download_pdf
 
-	return standard_download_pdf(
+	result = standard_download_pdf(
 		doctype=doctype,
 		name=name,
 		format=format,
@@ -288,6 +288,29 @@ def custom_download_pdf(
 		letterhead=letterhead,
 		pdf_generator=pdf_generator,
 	)
+
+	if doctype == "Sales Invoice":
+		_set_sales_invoice_pdf_filename(name, doc)
+
+	return result
+
+
+def _set_sales_invoice_pdf_filename(name, doc=None):
+	"""Name a downloaded Sales Invoice PDF "<invoice no> - <customer name>.pdf"."""
+	customer_name = None
+	if doc is not None and not isinstance(doc, str):
+		customer_name = doc.get("customer_name")
+	if not customer_name:
+		customer_name = frappe.db.get_value("Sales Invoice", name, "customer_name")
+	if not customer_name:
+		return
+
+	# drop characters not allowed in file names and collapse whitespace
+	safe_customer = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", customer_name)
+	safe_customer = re.sub(r"\s+", " ", safe_customer).strip(" .")[:120]
+	safe_name = name.replace("/", "-")
+	if safe_customer:
+		frappe.local.response.filename = f"{safe_name} - {safe_customer}.pdf"
 
 
 def _get_content(url):
