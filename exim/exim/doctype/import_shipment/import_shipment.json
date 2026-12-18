@@ -27,7 +27,9 @@
         "container_nos",
         "sec_logistics",
         "etd",
+        "atd",
         "eta",
+        "ata",
         "week",
         "destination_port",
         "shipping_line",
@@ -212,9 +214,21 @@
             "label": "ETD"
         },
         {
+            "description": "Actual time of departure",
+            "fieldname": "atd",
+            "fieldtype": "Date",
+            "label": "ATD"
+        },
+        {
             "fieldname": "eta",
             "fieldtype": "Date",
             "label": "ETA"
+        },
+        {
+            "description": "Actual time of arrival",
+            "fieldname": "ata",
+            "fieldtype": "Date",
+            "label": "ATA"
         },
         {
             "fieldname": "week",
@@ -627,7 +641,7 @@
     "grid_page_length": 50,
     "index_web_pages_for_search": 1,
     "links": [],
-    "modified": "2026-11-21 12:00:00.000000",
+    "modified": "2026-12-18 17:00:00.000000",
     "modified_by": "Administrator",
     "module": "Exim",
     "name": "Import Shipment",

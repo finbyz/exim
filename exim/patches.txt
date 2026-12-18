@@ -1,4 +1,5 @@
 [pre_model_sync]
+exim.patches.remove_constro_chem_import_shipment_overrides
 exim.patches.fix_igst_rate
 exim.patches.copy_packing_box_weight
 
