@@ -7,7 +7,7 @@ from frappe.model.document import Document
 
 
 class DocumentTemplateMapping(Document):
-	# Adding the checklist fields to the target DocType is done by the constro_chem app
+	# Adding the checklist fields to the target DocType is done by a separate app
 	# (doc_events "Document Template Mapping" on_update), so this app does not depend on it.
 	def validate(self):
 		self.validate_condition()

@@ -46,9 +46,9 @@ with open(init_path, encoding="utf-8") as f:
 setup(
 	name="exim",
 	version=version,
-	description="custom app for exim module",
+	description="Export and import management for ERPNext",
 	author="FinByz Tech Pvt Ltd",
-	author_email="info@finbyz.com",
+	author_email="info@finbyz.tech",
 	packages=find_packages(),
 	zip_safe=False,
 	include_package_data=True,

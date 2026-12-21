@@ -3,8 +3,8 @@ import frappe
 
 def execute():
 	"""ATD, ATA, the optional Item Code of Container Details and the Batch No label are now part of
-	the Import Shipment doctype. Remove the custom fields and property setters that a customer app
-	(Constro Chem) added for them, before the doctype is synced."""
+	the Import Shipment doctype. Remove the custom fields and property setters that a separate app
+	added for them, before the doctype is synced."""
 	for fieldname in ("atd", "ata"):
 		name = frappe.db.get_value("Custom Field", {"dt": "Import Shipment", "fieldname": fieldname})
 		if name:
