@@ -5,12 +5,20 @@ from . import __version__ as app_version
 app_name = "exim"
 app_title = "Exim"
 app_publisher = "FinByz Tech Pvt Ltd"
-app_description = "custom app for exim module"
-app_icon = "fa fa-ship"
-app_color = "#61b590"
-app_email = "info@finbyz.com"
-app_license = "GPL 3.0"
-app_version = "3.1.0"
+app_description = "Export and import management for ERPNext: LC terms, RoDTEP, drawback and IGST refund, BRC, forward contracts, AAL licences and shipments"
+app_email = "info@finbyz.tech"
+app_license = "GPL-3.0"
+
+required_apps = ["erpnext"]
+
+add_to_apps_screen = [
+	{
+		"name": "exim",
+		"logo": "/assets/exim/images/exim-logo.svg",
+		"title": "Exim",
+		"route": "/app/export-shipment",
+	}
+]
 
 # Includes in <head>
 # ------------------
