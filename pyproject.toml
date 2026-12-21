@@ -3,7 +3,7 @@ name = "exim"
 authors = [
     { name = "Finbyz", email = "info@finbyz.tech"}
 ]
-description = "custom app for exim module"
+description = "Export and import management for ERPNext"
 requires-python = ">=3.10"
 readme = "README.md"
 dynamic = ["version"]

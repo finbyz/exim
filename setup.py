@@ -15,9 +15,9 @@ with open('exim/__init__.py', 'rb') as f:
 setup(
 	name='exim',
 	version=version,
-	description='custom app for exim module',
+	description='Export and import management for ERPNext',
 	author='FinByz Tech Pvt Ltd',
-	author_email='info@finbyz.com',
+	author_email='info@finbyz.tech',
 	license="GPLv3",
 	packages=find_packages(),
 	zip_safe=False,
