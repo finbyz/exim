@@ -194,3 +194,14 @@ doc_events = {
         "validate": "exim.exim.doc_events.igst_calculation.cal_igst"
     },
 }
+
+
+# Apps screen tile (added Dec 2026, FinByz logo set)
+add_to_apps_screen = [
+	{
+		"name": "exim",
+		"logo": "/assets/exim/images/exim-logo.svg",
+		"title": "EXIM",
+		"route": "/app",
+	}
+]
