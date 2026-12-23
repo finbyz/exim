@@ -33,7 +33,8 @@ CHARGE_FIELD = "port_charges"
 LANDED_FOREIGN_CURRENCY = "USD"
 
 
-def execute(filters=None):
+def get_exim_data(filters=None):
+	"""The full report: every column, one row per quotation item."""
 	if not filters:
 		return [], []
 
@@ -48,6 +49,83 @@ def execute(filters=None):
 		chart_data = get_supplier_chart(supplier_quotation_data, filters)
 
 	return columns, data, get_message(), chart_data, get_report_summary(supplier_quotation_data, filters)
+
+
+def is_summary(filters):
+	"""Report Type: Summary (default) shows the short list of columns, Detailed shows every column."""
+	return (filters.get("report_type") or "Summary") != "Detailed"
+
+
+def execute(filters=None):
+	if not filters:
+		return [], []
+	result = list(get_exim_data(filters))
+	columns, data = result[0], result[1]
+	set_box_figures(data, filters)
+	result[0] = get_summary_columns(filters) if is_summary(filters) else add_expense_column(columns)
+	result[1] = data
+	return tuple(result)
+
+
+def set_box_figures(data, filters):
+	"""On every row: the item and supplier (the report shows them once for each group), Item Name (first row of an item only), Per Box USD
+	and Expense per Box (INR) = Net Purchase per Box - Per Box (INR)."""
+	items = {
+		d.name: d.item_name
+		for d in frappe.get_all(
+			"Item", filters={"name": ("in", list({r.get("item_code") for r in data if r.get("item_code")}))},
+			fields=["name", "item_name"],
+		)
+	}
+	item_code = supplier = shown = ""
+	for row in data:
+		item_code = row.get("item_code") or item_code
+		supplier = row.get("supplier_name") or supplier
+		if is_summary(filters):
+			row["item_code"], row["supplier_name"] = item_code, supplier
+		qty = flt(row.get("qty"))
+		# the item name is shown once for each item, on its first row, as in Detailed
+		row["item_name"] = (items.get(item_code) or item_code) if item_code != shown else ""
+		shown = item_code
+		row["per_box_usd"] = flt(row.get("price")) / qty if qty else 0.0
+		row["expense_per_box"] = flt(row.get("price_per_box")) - flt(row.get("base_rate"))
+		# the item and supplier of the row for the print formats, also where the report leaves them blank
+		row["print_item_code"], row["print_supplier"] = item_code, supplier
+
+
+def expense_column(currency=None):
+	return {
+		"fieldname": "expense_per_box",
+		"label": _("Expense per Box (INR)"),
+		"fieldtype": "Currency",
+		"options": "company_currency",
+		"width": 160,
+	}
+
+
+def add_expense_column(columns):
+	"""Detailed: the report as it is, with Expense per Box (INR) after Price per Box."""
+	columns = list(columns)
+	at = next((i + 1 for i, c in enumerate(columns) if c["fieldname"] == "price_per_box"), len(columns))
+	columns.insert(at, expense_column())
+	return columns
+
+
+def get_summary_columns(filters):
+	return [
+		{"fieldname": "item_name", "label": _("Item Name"), "fieldtype": "Data", "width": 260},
+		{"fieldname": "supplier_name", "label": _("Supplier"), "fieldtype": "Link", "options": "Supplier", "width": 200},
+		{"fieldname": "per_box_usd", "label": _("Per Box USD"), "fieldtype": "Currency", "options": "currency", "width": 130},
+		{"fieldname": "base_rate", "label": _("Per Box INR"), "fieldtype": "Currency", "options": "company_currency", "width": 140},
+		expense_column(),
+		{
+			"fieldname": "price_per_box",
+			"label": _("Net Purchase Per Box (INR)"),
+			"fieldtype": "Currency",
+			"options": "company_currency",
+			"width": 210,
+		},
+	]
 
 
 def get_report_summary(rows, filters):

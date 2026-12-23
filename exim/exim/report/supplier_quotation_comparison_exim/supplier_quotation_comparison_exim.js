@@ -98,6 +98,13 @@ frappe.query_reports["Supplier Quotation Comparison Exim"] = {
 			default: "Submitted",
 		},
 		{
+			fieldname: "report_type",
+			label: __("Report Type"),
+			fieldtype: "Select",
+			options: ["Summary", "Detailed"],
+			default: "Summary",
+		},
+		{
 			fieldname: "amount_wise",
 			on_change: () => {
 				// only one split at a time: ticking this one clears the other
