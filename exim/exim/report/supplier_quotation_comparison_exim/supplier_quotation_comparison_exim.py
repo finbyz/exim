@@ -116,7 +116,7 @@ def get_summary_columns(filters):
 	return [
 		{"fieldname": "item_name", "label": _("Item Name"), "fieldtype": "Data", "width": 260},
 		{"fieldname": "supplier_name", "label": _("Supplier"), "fieldtype": "Link", "options": "Supplier", "width": 200},
-		{"fieldname": "per_box_usd", "label": _("Per Box USD"), "fieldtype": "Currency", "options": "currency", "width": 130},
+		{"fieldname": "per_box_usd", "label": _("Per Box USD"), "fieldtype": "Currency", "options": "landed_foreign_currency", "width": 130},
 		{"fieldname": "base_rate", "label": _("Per Box INR"), "fieldtype": "Currency", "options": "company_currency", "width": 140},
 		expense_column(),
 		{
