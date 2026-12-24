@@ -68,7 +68,7 @@ def execute(filters=None):
 
 
 def set_box_figures(data, filters):
-	"""On every row: the item and supplier (the report shows them once for each group), Item Name (first row of an item only), Per Box USD
+	"""On every row: the item and supplier (the report shows them once for each group), Item Name (first row of an item only), Per Box USD (converted)
 	and Expense per Box (INR) = Net Purchase per Box - Per Box (INR)."""
 	items = {
 		d.name: d.item_name
@@ -87,7 +87,8 @@ def set_box_figures(data, filters):
 		# the item name is shown once for each item, on its first row, as in Detailed
 		row["item_name"] = (items.get(item_code) or item_code) if item_code != shown else ""
 		shown = item_code
-		row["per_box_usd"] = flt(row.get("price")) / qty if qty else 0.0
+		# the rate per box in company currency converted to USD, whatever currency the quotation is in
+		row["per_box_usd"] = flt(row.get("base_rate")) / flt(row.get("usd_rate")) if flt(row.get("usd_rate")) else 0.0
 		row["expense_per_box"] = flt(row.get("price_per_box")) - flt(row.get("base_rate"))
 		# the item and supplier of the row for the print formats, also where the report leaves them blank
 		row["print_item_code"], row["print_supplier"] = item_code, supplier
@@ -279,6 +280,8 @@ def prepare_data(supplier_quotation_data, filters):
 			"stock_uom": data.get("stock_uom"),
 			"base_amount": base_amount,
 			"base_rate": flt(data.get("base_rate"), float_precision),
+			# company-currency units per 1 USD, for the Per Box USD column
+			"usd_rate": get_foreign_exchange_rate(data, company_currency, exchange_rates),
 			"port": data.get("port"),
 			"request_for_quotation": data.get("request_for_quotation"),
 			"valid_till": data.get("valid_till"),
